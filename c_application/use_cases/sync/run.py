@@ -59,6 +59,8 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
                 failed: SyncState = await joined_state(uow)
                 await uow.sync.save_state(replace(failed, last_error=str(e)))
             raise
+        finally:
+            await self.transport.close()
 
         async with self.uow as uow:
             done: SyncState = await joined_state(uow)

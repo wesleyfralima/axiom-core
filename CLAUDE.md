@@ -391,9 +391,10 @@ there too.
   converge — one next occurrence per closed one, a closing merged whole
   (0.46.0, product Backlog 07, Part 1); what they left unsettled, told
   (0.47.0, Part 2); edits handed on, a failed or old sync told (0.48.0,
-  Part 3).
+  Part 3); a transport that keeps its connection, events relayed with no
+  unit of work open (0.49.0, Part 4).
   Backlog 01 only lacks the rest of Part 5 (showcase).
-- 1055 tests passing; **`make check` green**: mypy at zero (packages and
+- 1056 tests passing; **`make check` green**: mypy at zero (packages and
   tests), ruff with `B`/`RUF`, coverage 88.7% over an 88.5% floor.
 - CI (`.github/workflows/ci.yml`) runs `make check` on `master` and on PRs;
   the repository is on GitHub since 2026-09-26.
