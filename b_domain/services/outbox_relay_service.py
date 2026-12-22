@@ -6,9 +6,7 @@ from typing import TypeVar
 from a_core import DomainEvent
 from b_domain.entities.outbox_event import OutboxEvent
 from b_domain.ports.event_bus import EventBus
-from b_domain.ports.repositories.outbox_event_repository import (
-    OutboxEventRepository,
-)
+from b_domain.ports.unit_of_work import UowFactoryType
 
 logger: Logger = getLogger(__name__)
 
@@ -21,23 +19,28 @@ class OutboxRelayService:
     This service orchestrates the reliable delivery of domain events
     stored in the Outbox. It supports rehydration of events, publishing
     via the EventBus, and retry logic with exponential backoff.
+
+    The pending events are read in one unit of work and marked in another:
+    while they are published none is open, for each handler opens its own —
+    and a unit of work may hold the database (SQLite) until it ends.
     """
 
     def __init__(
         self,
-        outbox_repo: OutboxEventRepository,
+        uow_factory: UowFactoryType,
         event_bus: EventBus,
         event_registry: dict[str, type[E]],
     ):
         """Initialize the relay service.
 
         Args:
-            outbox_repo (OutboxEventRepository): Repository for managing Outbox entries.
+            uow_factory (UowFactoryType): Opens the units of work the entries are
+                read and marked in (they trigger no other relay).
             event_bus (EventBus): Outbound port for publishing domain events.
             event_registry (Dict[str, Type[E]]): Registry mapping event names
                 to DomainEvent classes (used for rehydration).
         """
-        self.outbox_repo = outbox_repo
+        self._uow_factory = uow_factory
         self.event_bus = event_bus
         self.event_registry = event_registry
 
@@ -58,9 +61,12 @@ class OutboxRelayService:
             int: Total number of successfully processed events.
         """
 
-        pending_entries: list[OutboxEvent] = await self.outbox_repo.get_unprocessed(
-            limit=limit
-        )
+        async with self._uow_factory(trigger_relay=False) as uow:
+            pending_entries: list[OutboxEvent] = await uow.outbox_repo.get_unprocessed(
+                limit=limit
+            )
+        if not pending_entries:
+            return 0
         processed_count: int = 0
 
         for entry in pending_entries:
@@ -84,9 +90,10 @@ class OutboxRelayService:
                     exc_info=True,
                 )
 
-            finally:
-                # Persist updated state (success or failure)
-                await self.outbox_repo.update(entry)
+        # Persist the updated states (success or failure)
+        async with self._uow_factory(trigger_relay=False) as uow:
+            for entry in pending_entries:
+                await uow.outbox_repo.update(entry)
 
         return processed_count
 

@@ -143,3 +143,20 @@ async def test_no_timer_no_warning(use_case_context: UseCaseDeps, user: User) ->
         TodayRequest(user_id=str(user.id))
     )
     assert day.timer is None
+
+
+async def test_a_timer_started_after_the_day_ended_has_until_the_next_one(
+    use_case_context: UseCaseDeps, user: User, fake_clock: FakeClock
+) -> None:
+    """Started at 23:35, the day over at 23:00: it was forgotten at once."""
+    task = await _create(use_case_context, user, "Late work")
+    fake_clock.set_time(_at(4, 23, 35))
+    await _start(use_case_context, user, task)
+    today = TodayUseCase(**use_case_context)
+
+    just_started = await today.execute(TodayRequest(user_id=str(user.id)))
+    fake_clock.set_time(_at(5, 23, 1))
+    past = await today.execute(TodayRequest(user_id=str(user.id)))
+
+    assert just_started.timer is not None and not just_started.timer.forgotten
+    assert past.timer is not None and past.timer.forgotten

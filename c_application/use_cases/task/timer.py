@@ -9,7 +9,7 @@ time counts twice); a pause never before its start. A pause can
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from a_core import DTO
@@ -225,14 +225,15 @@ async def running_timer(
 
 
 def _day_end_after(since: datetime, prefs: UserPrefs) -> datetime:
-    """The end of the productive day a moment falls in (or the next one,
-    before it starts): ``day_start`` plus the day's length — past midnight
-    when ``day_end`` is."""
+    """The end of the productive day a moment falls in (or the next one, when
+    it falls between two): ``day_start`` plus the day's length — past
+    midnight when ``day_end`` is."""
     zone: ZoneInfo = _zone(prefs.timezone)
     local: datetime = since.astimezone(zone)
     hours, minutes = (int(p) for p in prefs.day_start.split(":"))
     end: datetime = local
-    for day in (local.date() - timedelta(days=1), local.date()):
+    for shift in (-1, 0, 1):
+        day: date = local.date() + timedelta(days=shift)
         begin: datetime = datetime.combine(day, time(hours, minutes), tzinfo=zone)
         end = begin + timedelta(minutes=prefs.day_minutes)
         if local < end:

@@ -6,6 +6,25 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.49.0] — 2026-12-22
+
+Product Backlog 07, Part 4 (axiom-enterprise 0.37.0, axiom-cli 0.53.0).
+
+### Added
+- `SyncTransport.close()` (nothing by default): `RunSyncUseCase` calls it
+  once the sync is over, so a transport may keep one connection for it.
+
+### Changed
+- **`OutboxRelayService` takes a `uow_factory`**, not the repository: the
+  events are read in one unit of work and marked in another, with none open
+  while they are published — each handler opens its own, and a unit of work
+  may hold the database until it ends.
+
+### Fixed
+- A timer started after the productive day ended (at 23:35, with the day
+  over at 23:00) was "forgotten" at once: it now has until the next day's
+  end.
+
 ## [0.48.0] — 2026-12-22
 
 Product Backlog 07: the last item of Part 2, and Part 3 (axiom-cli 0.52.0).

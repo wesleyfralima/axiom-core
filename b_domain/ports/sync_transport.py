@@ -58,6 +58,8 @@ class SyncTransport(ABC):
     reached in time, and ``SyncRefusedError`` when it says no —
     ``UpdateRequiredError`` when another device of the account runs a newer
     series of the app. The transport tells the server this app's version.
+
+    ``push`` and ``pull`` may share one connection, kept until ``close``.
     """
 
     @abstractmethod
@@ -105,3 +107,6 @@ class SyncTransport(ABC):
     @abstractmethod
     async def revoke_device(self, server_url: str, token: str, device_id: UUID) -> None:
         """Revoke a device's token: it cannot sync any more."""
+
+    async def close(self) -> None:  # noqa: B027 — nothing to close, by default
+        """The sync is over: let go of the connection, if one was kept."""
