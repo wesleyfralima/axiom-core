@@ -1,4 +1,5 @@
 from dataclasses import replace
+from uuid import UUID
 
 from b_domain.exceptions.sync import SyncException
 from b_domain.ports.providers import ClockProvider
@@ -7,9 +8,14 @@ from b_domain.ports.use_case import UowFactoryType, UseCase
 from b_domain.services.sync_merge import MergePlan, plan_merge
 from b_domain.value_objects.identifiers import TaskId, UserId
 from b_domain.value_objects.sync import Hlc, SyncOperation, SyncState
-from c_application.dtos.sync_dtos import RunSyncInputDTO, RunSyncOutputDTO
+from c_application.dtos.sync_dtos import (
+    RunSyncInputDTO,
+    RunSyncOutputDTO,
+    UnsettledDTO,
+)
 from c_application.use_cases.sync._common import joined_state
 from c_application.use_cases.sync._mend import bring_back_undone, tasks_of
+from c_application.use_cases.sync._unsettled import find_unsettled, take_note
 
 
 class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
@@ -45,6 +51,8 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
         try:
             pushed: int = await self._push(state.server_url, request)
             pulled, changed, dropped = await self._pull(state.server_url, request)
+            # What the pull made this device change goes up now, not next time
+            pushed += await self._push(state.server_url, request)
         except SyncException as e:
             async with self.uow as uow:
                 failed: SyncState = await joined_state(uow)
@@ -57,6 +65,9 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
                 replace(done, last_sync_at=self.clock.now(), last_error=None)
             )
             pending: int = await uow.sync.count_pending()
+            unsettled: list[UnsettledDTO] = await find_unsettled(
+                uow, UserId(done.account_id), self.clock.now()
+            )
 
         return RunSyncOutputDTO(
             pushed=pushed,
@@ -64,6 +75,7 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
             changed=changed,
             dropped=dropped,
             pending=pending,
+            unsettled=unsettled,
         )
 
     async def _push(self, server_url: str, request: RunSyncInputDTO) -> int:
@@ -88,23 +100,31 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
         came, how many rows changed, how many were dropped.
 
         Once they are in (all, or the ones before the connection fell), what
-        they leave broken together is mended — never halfway through: a later
-        page may say why.
+        they leave broken together is mended, and what they did not keep of
+        this device's is noted — never halfway through: a later page may say
+        why.
         """
         touched: set[TaskId] = set()
+        overruled: dict[UUID, str] = {}
         try:
-            return await self._pull_pages(server_url, request, touched)
+            return await self._pull_pages(server_url, request, touched, overruled)
         finally:
             if touched:
                 async with self.uow as uow:
                     state: SyncState = await joined_state(uow)
                     await bring_back_undone(uow, touched, UserId(state.account_id))
+                async with self.uow as uow:
+                    await take_note(uow, touched, overruled, self.clock.now())
 
     async def _pull_pages(
-        self, server_url: str, request: RunSyncInputDTO, touched: set[TaskId]
+        self,
+        server_url: str,
+        request: RunSyncInputDTO,
+        touched: set[TaskId],
+        overruled: dict[UUID, str],
     ) -> tuple[int, int, int]:
         """The pages themselves; the tasks they bring news of go into
-        ``touched``."""
+        ``touched``, what they did not keep into ``overruled``."""
         pulled = changed = dropped = 0
         while True:
             async with self.uow as uow:
@@ -122,6 +142,7 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
                     theirs,
                     await uow.sync.clocks(theirs),
                     await uow.sync.statuses(theirs),
+                    state.device_id,
                 )
                 await uow.sync.apply(plan)
                 clock: Hlc = (
@@ -134,6 +155,7 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
                 )
             for row in plan.rows:
                 touched |= tasks_of(row.entity, row.entity_id, row.create)
+            overruled.update(plan.overruled)
             pulled += len(theirs)
             changed += len(plan.rows)
             dropped += len(plan.dropped)

@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from a_core import DTO
 
@@ -62,6 +63,42 @@ class RunSyncInputDTO(DTO):
 
 
 @dataclass(frozen=True, kw_only=True)
+class UnsettledDTO(DTO):
+    """Something about a task that devices left for the user to look at.
+
+    Attributes:
+        kind (str): ``"overruled"``: this device closed the task, or opened
+            it again, and what another one did stands. ``"series_goes_on"``:
+            its series ended here, but not there. ``"open_twice"``: another
+            occurrence of its series is open too. ``"same_day"``: another
+            one is on the same slot.
+        task_id (str): The task — with two of them, the one to settle.
+        title (str): Its title.
+        due (datetime | None): Its due date.
+        status (str): Its status now.
+        lost (str | None): What it was here (``"overruled"``): a status, or
+            ``"reopened"``.
+        other_id (str | None): The other occurrence: the one that stays, or
+            the open one of a series that goes on.
+        other_due (datetime | None): Its due date.
+        other_status (str | None): Its status.
+        followed (bool): The occurrence after this one exists already:
+            closing it makes no other. If not, it is a copy to remove.
+    """
+
+    kind: str
+    task_id: str
+    title: str
+    due: datetime | None
+    status: str
+    lost: str | None = None
+    other_id: str | None = None
+    other_due: datetime | None = None
+    other_status: str | None = None
+    followed: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
 class RunSyncOutputDTO(DTO):
     """What a sync did.
 
@@ -71,6 +108,7 @@ class RunSyncOutputDTO(DTO):
         changed (int): Rows created, changed or deleted here.
         dropped (int): Operations that lost to a later change.
         pending (int): Operations still waiting (made meanwhile).
+        unsettled (list[UnsettledDTO]): What the user should look at.
     """
 
     pushed: int
@@ -78,6 +116,7 @@ class RunSyncOutputDTO(DTO):
     changed: int
     dropped: int
     pending: int
+    unsettled: list[UnsettledDTO] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)

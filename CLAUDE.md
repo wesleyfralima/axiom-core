@@ -215,7 +215,12 @@ simulator: `python -m d_fake_infra`).
   (`sync_status.py`, `SyncStatus`: every closing by its clock, what took
   it back): done wins over cancelled, a closing over an open state that
   did not know of it. After a pull, `sync/_mend.py` brings back a next
-  occurrence one device undid while another's closing stands. Sync carries
+  occurrence one device undid while another's closing stands, and a task
+  closed elsewhere while it was undone here. **What no rule settles is
+  told** (`sync/_unsettled.py`, `UnsettledDTO`, in `RunSyncUseCase` and
+  `TodayUseCase`): what a merge did not keep of this device's is noted as
+  it happens (`SyncState.notes`, for a day); two open occurrences of a
+  series are seen in the data. Sync carries
   results, not commands: a device applies the plan straight to its data —
   no use case, no event, no history entry. The device's side is the
   `SyncStore` port (`uow.sync`), which records every change as operations
@@ -380,9 +385,10 @@ there too.
   Part 1); `--took` with a running timer (0.44.0, Part 2); the forgotten
   timer, `wrap`'s pause and discard (0.45.0, Part 3); offline devices
   converge — one next occurrence per closed one, a closing merged whole
-  (0.46.0, product Backlog 07, Part 1).
+  (0.46.0, product Backlog 07, Part 1); what they left unsettled, told
+  (0.47.0, Part 2).
   Backlog 01 only lacks the rest of Part 5 (showcase).
-- 1025 tests passing; **`make check` green**: mypy at zero (packages and
-  tests), ruff with `B`/`RUF`, coverage 88.4% over an 88.2% floor.
+- 1043 tests passing; **`make check` green**: mypy at zero (packages and
+  tests), ruff with `B`/`RUF`, coverage 88.6% over an 88.4% floor.
 - CI (`.github/workflows/ci.yml`) runs `make check` on `master` and on PRs;
   the repository is on GitHub since 2026-09-26.

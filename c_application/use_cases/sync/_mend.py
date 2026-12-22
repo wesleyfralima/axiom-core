@@ -31,6 +31,10 @@ async def bring_back_undone(
     it; the other's closing stands, and its series would end there without
     anybody asking. The row comes back. One the user deleted stays deleted.
 
+    So does one that another device closed meanwhile (the next occurrence
+    done there, or a task whose creation was undone here): what was done
+    there happened.
+
     It is this device's change, so it syncs; every device decides the same.
 
     Args:
@@ -56,7 +60,7 @@ async def bring_back_undone(
             e.action == TaskAction.DELETED and e.entry_id not in undone for e in history
         ):
             continue
-        if any(
+        if _closed(history, undone) or any(
             e.action == TaskAction.CREATED
             and e.caused_by is not None
             and e.caused_by not in undone
@@ -66,3 +70,16 @@ async def bring_back_undone(
             await uow.tasks.update(task)
             count += 1
     return count
+
+
+def _closed(history: list[TaskHistoryEntry], undone: set[UUID | None]) -> bool:
+    """Whether a closing of the task stands: neither undone nor reopened."""
+    closed: bool = False
+    for entry in history:
+        if entry.entry_id in undone:
+            continue
+        if entry.action in (TaskAction.COMPLETED, TaskAction.CANCELLED):
+            closed = True
+        elif entry.action == TaskAction.REOPENED:
+            closed = False
+    return closed

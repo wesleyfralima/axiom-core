@@ -9,6 +9,7 @@ by field (``b_domain.services.sync_merge``).
 
 import dataclasses
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -297,6 +298,46 @@ class FieldKey(ValueObject):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SyncNote(ValueObject):
+    """Something this device did to a task that a sync did not keep.
+
+    Attributes:
+        task_id (UUID): The task.
+        lost (str): What it was here: the status it was closed with,
+            ``"reopened"``, or ``SyncNote.ENDED`` — its series ended here,
+            and goes on.
+        stands (str): The status it has since.
+        at (datetime): When the sync said so.
+    """
+
+    ENDED: ClassVar[str] = "ended"
+
+    task_id: UUID
+    lost: str
+    stands: str
+    at: datetime
+
+    def to_json(self) -> dict[str, str]:
+        """As JSON-ready data (``from_json`` reads it)."""
+        return {
+            "task_id": str(self.task_id),
+            "lost": self.lost,
+            "stands": self.stands,
+            "at": self.at.isoformat(),
+        }
+
+    @classmethod
+    def from_json(cls, data: Mapping[str, str]) -> Self:
+        """Read what ``to_json`` wrote."""
+        return cls(
+            task_id=UUID(data["task_id"]),
+            lost=data["lost"],
+            stands=data["stands"],
+            at=datetime.fromisoformat(data["at"]),
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
 class SyncState(ValueObject):
     """A device's place in the sync: set when it joins an account.
 
@@ -309,6 +350,8 @@ class SyncState(ValueObject):
         cursor (int): The last server sequence already pulled.
         last_sync_at (datetime | None): When a sync last went through.
         last_error (str | None): Why the last one failed, if it did.
+        notes (tuple[SyncNote, ...]): What the last syncs did not keep of
+            this device's, to tell the user.
     """
 
     server_url: str
@@ -319,3 +362,4 @@ class SyncState(ValueObject):
     cursor: int = 0
     last_sync_at: datetime | None = None
     last_error: str | None = None
+    notes: tuple[SyncNote, ...] = ()

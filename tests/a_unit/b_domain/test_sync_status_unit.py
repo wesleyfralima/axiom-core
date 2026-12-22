@@ -307,3 +307,52 @@ def test_what_says_nothing_new_is_dropped() -> None:
 
     assert device.take(_made(task, "Study", _at(1)), op) == 0
     assert device.take(op) == 1
+
+
+_DONE_THERE = START.change(_done(), _at(5, PHONE))
+_CANCELLED_THERE = START.change(CANCELLED, _at(5, PHONE))
+_CANCELLED_HERE = START.change(CANCELLED, _at(9))
+_REOPENED_HERE = START.change(_done(), _at(1)).change(REOPENED, _at(2))
+
+
+@pytest.mark.parametrize(
+    ("before", "theirs", "lost"),
+    [
+        pytest.param(_CANCELLED_HERE, _DONE_THERE, "cancelled", id="done-wins"),
+        pytest.param(_REOPENED_HERE, _DONE_THERE, "reopened", id="reopened"),
+        pytest.param(_CANCELLED_HERE, _CANCELLED_THERE, None, id="same-end"),
+        pytest.param(START.change(_done(), _at(9)), _DONE_THERE, None, id="both-done"),
+        pytest.param(START, _DONE_THERE, None, id="just-done-there"),
+        pytest.param(START.change(STARTED, _at(9)), _DONE_THERE, None, id="working"),
+        pytest.param(
+            _CANCELLED_HERE,
+            _CANCELLED_HERE.change(_done(), _at(12, PHONE)),
+            None,
+            id="there-knew-the-cancel",
+        ),
+        pytest.param(
+            _REOPENED_HERE,
+            _REOPENED_HERE.change(CANCELLED, _at(12, PHONE)),
+            None,
+            id="there-knew-the-reopening",
+        ),
+        pytest.param(
+            START.change(CANCELLED, _at(4, WORK)), _DONE_THERE, None, id="not-mine"
+        ),
+    ],
+)
+def test_what_a_merge_did_not_keep_of_this_devices(
+    before: SyncStatus, theirs: SyncStatus, lost: str | None
+) -> None:
+    assert before.merge(theirs).overruled(before, [theirs], MINT.hex) == lost
+
+
+def test_a_plan_says_what_it_overruled() -> None:
+    task = uuid4()
+    op = _op(task, STATUS, _DONE_THERE.to_json(), _at(5, PHONE))
+    known = {FieldKey(entity=TASK, entity_id=task, field=CREATED): _at(0)}
+
+    plan = plan_merge([op], known, {task: _CANCELLED_HERE}, MINT)
+
+    assert plan.overruled == {task: "cancelled"}
+    assert plan_merge([op], known, {task: _CANCELLED_HERE}).overruled == {}

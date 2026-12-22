@@ -20,7 +20,7 @@ did); against the ones made since, they merge as above — a device of an older
 version cannot have known them.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Self
 
@@ -34,6 +34,9 @@ STATUS: str = "status"
 
 STATUS_PARTS: tuple[str, str, str] = (STATUS, "completed_at", "took_minutes")
 """What travels together in it."""
+
+REOPENED: str = TaskStatus.REOPENED.value
+"""What ``SyncStatus.overruled`` calls a task opened again."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -222,6 +225,52 @@ class SyncStatus(ValueObject):
             taken_back=taken_back,
             apart_at=apart[-1] if apart else None,
         )
+
+    def overruled(
+        self, before: "SyncStatus", theirs: Iterable["SyncStatus"], device_id: str
+    ) -> str | None:
+        """What this device had made of the task that a merge did not keep.
+
+        Only what was decided without knowing: a closing the other device
+        took back, or a reopening it closed again, is no surprise.
+
+        Args:
+            before (SyncStatus): What the device knew; this one is what it
+                knows after the merge.
+            theirs (Iterable[SyncStatus]): What the other devices sent.
+            device_id (str): This device, as in its clocks.
+
+        Returns:
+            str | None: The status it had closed the task with, ``"reopened"``
+            when it had opened it again, or None: nothing was lost.
+        """
+        mine: Hlc | None = before._standing_clock
+        now: Hlc | None = self._standing_clock
+        if mine is None or now is None or mine.device_id != device_id or mine == now:
+            return None
+        was, stands = before.standing, self.standing
+        if was.is_closed:
+            lost: bool = (
+                mine in self.closings
+                and was.status != stands.status
+                and not (was.was_done and stands.was_done)
+            )
+            return was.status if lost else None
+        if (
+            not before.taken_back
+            or not stands.is_closed
+            # Work going on is not a decision to open it again
+            or was.status == TaskStatus.IN_PROGRESS
+        ):
+            return None
+        knew: bool = any(
+            now in t.closings
+            and t.taken_back >= before.taken_back
+            and t.opened_at is not None
+            and t.opened_at >= mine
+            for t in theirs
+        )
+        return None if knew else REOPENED
 
     def to_json(self) -> dict[str, Any]:
         """As JSON-ready data (``from_json`` reads it)."""

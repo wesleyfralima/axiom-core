@@ -36,6 +36,10 @@ class FieldChange:
     after: str | None
 
 
+SERIES_ENDS: str = "The series ends here."
+"""The note of a cancel that ends its series."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class TaskHistoryEntry:
     """One change to a task.
