@@ -6,6 +6,39 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.47.0] — 2026-12-22
+
+Product Backlog 07, Part 2: what a sync could not settle, told
+(axiom-enterprise 0.36.0, axiom-cli 0.51.0).
+
+### Added
+- **What the devices left for the user to look at** (`UnsettledDTO`, in
+  `RunSyncOutputDTO.unsettled` and `TodayOutputDTO.unsettled`), each with
+  what is needed to settle it:
+  - `overruled`: a cancel, an archive or a reopening of this device that
+    lost to what another one did without knowing of it — told only on the
+    device that made it, for a day, while it is still so;
+  - `series_goes_on`: a series ended here that another device went on with;
+  - `open_twice`: more than one open occurrence of a series, until one is
+    settled (`followed`: closing it makes no other; else it is a copy);
+  - `same_day`: two occurrences on the same slot in the last 7 days, made
+    apart (one moved there by the user is not).
+- `SyncStatus.overruled`, `MergePlan.overruled` and `SyncNote`, kept in
+  `SyncState.notes` (this device's only).
+- `TaskOutputDTO.series_goes_on` (from `GetTaskUseCase`) and
+  `utils/series.py` (`open_occurrences`, `goes_on_without`).
+
+### Changed
+- What a sync makes this device change (a mended task, a renamed context)
+  goes up in the same sync, not in the next one.
+- Deleting an occurrence says its series ended only when no other one of
+  it is open.
+
+### Fixed
+- **A task done on one device while another one undid what made it is no
+  longer lost**: the next occurrence, or a task whose creation was undone,
+  comes back when a closing of it stands.
+
 ## [0.46.0] — 2026-12-22
 
 Product Backlog 07, Part 1: offline devices converge (axiom-enterprise

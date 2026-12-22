@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, datetime
 
 from a_core import IdPrefix
@@ -13,6 +14,7 @@ from c_application.use_cases.task.relations import relations_of
 from c_application.use_cases.task.timer import time_of
 from c_application.utils.date_input import end_of_day, local_today, resolve_horizon
 from c_application.utils.prefs import prefs_of
+from c_application.utils.series import goes_on_without
 from c_application.utils.work_calendar import use_work_calendar
 
 
@@ -99,7 +101,7 @@ class GetTaskUseCase(UseCase[GetTaskRequest, TaskOutputDTO]):
                 if task.parent_id
                 else None
             )
-            return TaskMapper.to_output(
+            output: TaskOutputDTO = TaskMapper.to_output(
                 task,
                 now,
                 occurrences_until=end_of_day(horizon, prefs.timezone),
@@ -108,4 +110,7 @@ class GetTaskUseCase(UseCase[GetTaskRequest, TaskOutputDTO]):
                 running_since=since,
                 relations=await relations_of(uow, task, user_id),
                 parent=parent,
+            )
+            return replace(
+                output, series_goes_on=await goes_on_without(uow, task, user_id)
             )

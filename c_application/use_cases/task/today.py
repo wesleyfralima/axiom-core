@@ -17,9 +17,11 @@ from b_domain.ports.unit_of_work import UnitOfWork
 from b_domain.ports.use_case import UseCase
 from b_domain.value_objects import ContextId, TaskId, TaskStatus, UserId
 from c_application.dtos.context_dtos import ContextOutputDTO
+from c_application.dtos.sync_dtos import UnsettledDTO
 from c_application.dtos.task_dtos import DayLoadDTO, TaskOutputDTO
 from c_application.mappers.context_mapper import ContextMapper
 from c_application.mappers.task_mapper import TaskMapper
+from c_application.use_cases.sync._unsettled import find_unsettled
 from c_application.use_cases.task.capacity import day_load, with_parts
 from c_application.use_cases.task.radar import RadarDTO, radar_of
 from c_application.use_cases.task.timer import RunningTimerDTO, running_timer
@@ -65,6 +67,8 @@ class TodayOutputDTO(DTO):
     warn_full: bool = True
     # The timer that runs, if any (``forgotten``: past its day's end)
     timer: RunningTimerDTO | None = None
+    # What the devices left for the user to look at, in any context
+    unsettled: list[UnsettledDTO] = field(default_factory=list)
 
 
 @dataclass(kw_only=True)
@@ -242,6 +246,7 @@ class TodayUseCase(UseCase[TodayRequest, TodayOutputDTO]):
                 ],
                 context=day.context_output(),
                 timer=await running_timer(uow, user_id, self.clock.now()),
+                unsettled=await find_unsettled(uow, user_id, self.clock.now()),
             )
 
 

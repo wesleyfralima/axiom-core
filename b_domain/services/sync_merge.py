@@ -80,12 +80,16 @@ class MergePlan:
             again.
         latest (Hlc | None): The latest clock of the batch, for the device's
             own clock to move past it (``Hlc.receive``).
+        overruled (dict[UUID, str]): The tasks this device had closed or
+            opened again without knowing what others did, and theirs stands:
+            what this one had made of each (``SyncStatus.overruled``).
     """
 
     rows: list[RowChange] = field(default_factory=list)
     clocks: dict[FieldKey, Hlc] = field(default_factory=dict)
     dropped: list[SyncOperation] = field(default_factory=list)
     latest: Hlc | None = None
+    overruled: dict[UUID, str] = field(default_factory=dict)
 
 
 type _RowKey = tuple[SyncEntity, UUID]
@@ -95,6 +99,7 @@ def plan_merge(
     incoming: Iterable[SyncOperation],
     known: Mapping[FieldKey, Hlc],
     statuses: Mapping[UUID, SyncStatus] | None = None,
+    device_id: UUID | None = None,
 ) -> MergePlan:
     """Decide what a batch of operations changes.
 
@@ -105,6 +110,8 @@ def plan_merge(
             least) the rows in the batch.
         statuses (Mapping[UUID, SyncStatus] | None): How the tasks in the
             batch the device already has stand.
+        device_id (UUID | None): This device, to say what it made that does
+            not stand (None: not said).
 
     Returns:
         MergePlan: The changes to apply and the clocks to keep.
@@ -131,12 +138,35 @@ def plan_merge(
         if change is not None:
             planned.append((entity.rank, min(op.hlc for op in ops), change))
 
+    overruled: dict[UUID, str] = {}
+    for _, _, change in planned:
+        before: SyncStatus | None = (statuses or {}).get(change.entity_id)
+        if (
+            device_id is None
+            or before is None
+            or change.entity is not SyncEntity.TASK
+            or STATUS not in change.fields
+        ):
+            continue
+        lost: str | None = SyncStatus.from_json(change.fields[STATUS]).overruled(
+            before,
+            [
+                SyncStatus.from_json(op.value)
+                for op in by_row[(change.entity, change.entity_id)]
+                if _is_whole_status(op)
+            ],
+            device_id.hex,
+        )
+        if lost is not None:
+            overruled[change.entity_id] = lost
+
     planned.sort(key=lambda p: (p[0], p[1]))
     return MergePlan(
         rows=[change for _, _, change in planned],
         clocks=clocks,
         dropped=dropped,
         latest=max((op.hlc for ops in by_row.values() for op in ops), default=None),
+        overruled=overruled,
     )
 
 

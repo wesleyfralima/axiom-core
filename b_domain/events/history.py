@@ -16,6 +16,7 @@ from b_domain.events.task_events import (
     TaskUndoneEvent,
 )
 from b_domain.value_objects.task_history import (
+    SERIES_ENDS,
     FieldChange,
     TaskAction,
     TaskHistoryEntry,
@@ -61,7 +62,7 @@ def history_entry(event: DomainEvent) -> TaskHistoryEntry | None:
         )
     note: str | None = None
     if isinstance(event, TaskCancelledEvent) and event.end_series:
-        note = "The series ends here."
+        note = SERIES_ENDS
     if isinstance(event, TaskDeletedEvent):
         note = event.title
     if isinstance(event, TaskUndoneEvent):

@@ -73,6 +73,8 @@ async def _taken_away(uow_factory: FakeUowFactory, user: User) -> Task:
         ("the user deleted it", 0),
         ("the user undid the delete", 1),
         ("the user made it, not a closing", 0),
+        ("undone here, closed there", 1),
+        ("undone here, closed and reopened there", 0),
     ],
 )
 async def test_a_next_occurrence_comes_back_only_while_a_closing_stands(
@@ -100,6 +102,15 @@ async def test_a_next_occurrence_comes_back_only_while_a_closing_stands(
             ]
         case "the user made it, not a closing":
             entries = [_entry(task.id, user, TaskAction.CREATED)]
+        case "undone here, closed there" | "undone here, closed and reopened there":
+            made = _entry(task.id, user, TaskAction.CREATED)
+            entries = [
+                made,
+                _entry(task.id, user, TaskAction.COMPLETED, 1),
+                _entry(task.id, user, TaskAction.UNDONE, 2, undoes=made.entry_id),
+            ]
+            if "reopened" in case:
+                entries.append(_entry(task.id, user, TaskAction.REOPENED, 3))
 
     async with fake_uow_factory() as uow:
         await uow.task_history.add_many(entries)

@@ -253,6 +253,9 @@ class TaskOutputDTO(DTO):
     took_minutes: int | None = None
     # The day the change put it on is full (the user's warnings on)
     full_day: DayLoadDTO | None = None
+    # Another occurrence of its series is open and repeats: without this one
+    # the series goes on (only when one task is read, ``GetTaskUseCase``)
+    series_goes_on: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -7,6 +7,7 @@ from b_domain.entities import Task, User
 from b_domain.ports.use_case import UseCase
 from b_domain.value_objects import UserId
 from c_application.use_cases.task.relations import subtasks_of
+from c_application.utils.series import goes_on_without
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,7 +39,8 @@ class DeleteTaskOutputDTO(DTO):
     # Its subtasks (any depth), deleted along with it
     subtasks_deleted: int = 0
     # It repeated: no next occurrence, the series ends with it (to skip one
-    # occurrence, cancel it)
+    # occurrence, cancel it) — unless another one is open, a copy that two
+    # devices made
     series_ended: bool = False
 
 
@@ -117,5 +119,6 @@ class DeleteTaskUseCase(UseCase[DeleteTaskInputDTO, DeleteTaskOutputDTO]):
                 task_id=str(task_to_delete.id),
                 kept_days=keep_days,
                 subtasks_deleted=len(below),
-                series_ended=task_to_delete.recurrence is not None,
+                series_ended=task_to_delete.recurrence is not None
+                and not await goes_on_without(uow, task_to_delete, user_id),
             )
