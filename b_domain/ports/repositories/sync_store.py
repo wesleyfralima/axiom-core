@@ -7,6 +7,7 @@ from uuid import UUID
 from b_domain.services.sync_merge import MergePlan
 from b_domain.value_objects.identifiers import UserId
 from b_domain.value_objects.sync import FieldKey, Hlc, SyncOperation, SyncState
+from b_domain.value_objects.sync_status import SyncStatus
 
 
 class SyncStore(ABC):
@@ -42,6 +43,14 @@ class SyncStore(ABC):
     async def clocks(self, operations: Iterable[SyncOperation]) -> dict[FieldKey, Hlc]:
         """The clocks kept for the rows these operations touch (every field
         of each row, ``CREATED`` and ``DELETED`` included)."""
+
+    @abstractmethod
+    async def statuses(
+        self, operations: Iterable[SyncOperation]
+    ) -> dict[UUID, SyncStatus]:
+        """How the tasks these operations touch stand on this device, by ID
+        (only the ones it has). A task's operations carry a ``SyncStatus``
+        for its status, completion and time taken (``STATUS``)."""
 
     @abstractmethod
     async def apply(self, plan: MergePlan) -> None:

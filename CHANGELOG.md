@@ -6,6 +6,42 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.46.0] — 2026-12-22
+
+Product Backlog 07, Part 1: offline devices converge (axiom-enterprise
+0.35.0, axiom-cli 0.50.0).
+
+### Added
+- **How a task stands is merged as a whole** (`SyncStatus`,
+  `b_domain/value_objects/sync_status.py`): the status, `completed_at` and
+  `took_minutes` are one value, never one device's status with another's
+  date. It keeps every closing by its clock and what took each one back,
+  so devices end the same in whatever order the changes arrive:
+  - **done wins over cancelled**, whichever came later;
+  - a closing wins over an open state made without knowing of it;
+  - a reopen or an undo takes back only the closings its device knew.
+  Changes waiting from an older version, sent in parts, still count.
+- `SyncStore.statuses`: what the device knows of how each task stands.
+- **A next occurrence one device undid and another made too comes back**
+  after a sync (`sync/_mend.py`), unless the user deleted it: undoing a
+  cancel on one device no longer ends the series the other completed.
+- `Task.next_occurrence_id`, `Task.leave_series`.
+
+### Changed
+- **The next occurrence's ID comes only from the one before it and its
+  series**, no longer from its date (`occurrence_id(previous_id,
+  series_id)`): two devices that close the same occurrence offline make
+  one row, whatever date each gave it.
+- A task reopened and made to repeat again, when its old series went on
+  without it, starts a series of its own.
+- A task's edits win over its creation by another device: a next
+  occurrence made later elsewhere erases nothing written on it.
+
+### Fixed
+- The report counts a task completed on one device and cancelled on
+  another as done.
+- Subtasks closed with their parent are found by the closing that stands.
+
 ## [0.45.0] — 2026-10-18
 
 Product Backlog 09, Part 3: the forgotten timer (axiom-cli 0.49.0).

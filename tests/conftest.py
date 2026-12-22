@@ -48,6 +48,7 @@ from b_domain.value_objects.sync import (
     SyncOperation,
     SyncState,
 )
+from b_domain.value_objects.sync_status import SyncStatus
 from b_domain.value_objects.task_history import TaskHistoryEntry
 from b_domain.value_objects.task_view import TaskView, ViewScope
 from b_domain.value_objects.user_behavior_metrics import UserBehaviorMetrics
@@ -670,6 +671,12 @@ class FakeSyncStore(SyncStore):
             for key, hlc in self.kept.items()
             if (key.entity, key.entity_id) in rows
         }
+
+    async def statuses(
+        self, operations: Iterable[SyncOperation]
+    ) -> dict[UUID, SyncStatus]:
+        # Its rows are not tasks with a status: nothing to merge whole
+        return {}
 
     async def apply(self, plan: MergePlan) -> None:
         self.plans.append(plan)

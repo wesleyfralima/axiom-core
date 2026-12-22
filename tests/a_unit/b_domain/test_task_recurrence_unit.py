@@ -1,7 +1,6 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -293,18 +292,16 @@ def test_the_next_occurrence_has_the_same_id_on_every_device() -> None:
     assert after.series_id == task.series_id
 
 
-def test_another_occurrence_before_or_date_is_another_occurrence() -> None:
+def test_another_occurrence_before_is_another_occurrence() -> None:
     first = create_task_with_recurrence(datetime(2026, 1, 1, 9, 0))
     other = create_task_with_recurrence(datetime(2026, 1, 1, 9, 0))
     now = datetime(2026, 1, 1, 10, 0)
 
     one = first.create_next_occurrence(now)
     two = other.create_next_occurrence(now)
-    later = first.create_next_occurrence(datetime(2026, 1, 5, 10, 0), catch_up=True)
 
-    assert one is not None and two is not None and later is not None
+    assert one is not None and two is not None
     assert one.id != two.id
-    assert one.id != later.id  # catch-up: a later date
 
 
 def test_moved_back_a_day_its_next_is_another_task() -> None:
@@ -330,23 +327,26 @@ def test_moved_back_a_day_its_next_is_another_task() -> None:
     assert following.id != saturday.id
 
 
-def test_a_fixed_occurrence_id_does_not_depend_on_the_offset() -> None:
-    task = create_task_with_recurrence(
-        datetime(2026, 1, 1, 12, 0, tzinfo=UTC), is_floating=False
-    )
-    ahead = replace(
-        task,
-        due_date=DueDate.fixed(
-            datetime(2026, 1, 1, 9, 0, tzinfo=ZoneInfo("America/Sao_Paulo"))
-        ),
-    )
-    now = datetime(2026, 1, 1, 13, 0, tzinfo=UTC)
+def test_the_next_occurrence_is_the_same_row_whatever_its_date() -> None:
+    """One device keeps the missed ones, the other catches up."""
+    task = create_task_with_recurrence(datetime(2026, 1, 1, 9, 0))
+    now = datetime(2026, 1, 5, 12, 0)
 
-    one = task.create_next_occurrence(now)
-    two = ahead.create_next_occurrence(now)
+    kept = task.create_next_occurrence(now, catch_up=False)
+    caught_up = task.create_next_occurrence(now, catch_up=True)
 
-    assert one is not None and two is not None
-    assert one.id == two.id
+    assert kept is not None and caught_up is not None
+    assert kept.due_date != caught_up.due_date
+    assert kept.id == caught_up.id == task.next_occurrence_id()
+
+
+def test_a_task_that_left_its_series_has_another_next_one() -> None:
+    task = create_task_with_recurrence(datetime(2026, 1, 1, 9, 0))
+    before = task.next_occurrence_id()
+
+    task.leave_series()
+
+    assert task.next_occurrence_id() != before
 
 
 def test_a_task_from_before_series_starts_its_own() -> None:

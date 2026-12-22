@@ -41,23 +41,21 @@ _OCCURRENCE_NAMESPACE = uuid5(
 )
 
 
-def occurrence_id(previous_id: TaskId, due: DueDate) -> TaskId:
-    """The ID of the occurrence that follows ``previous_id``, due at ``due``:
+def occurrence_id(previous_id: TaskId, series_id: TaskId) -> TaskId:
+    """The ID of the occurrence that follows ``previous_id`` in its series:
     the same on every device.
 
-    Two devices that complete the same occurrence offline both create the
-    next one; with this ID it is one row, and sync merges it. It comes from
-    the occurrence before it, not from the series: one moved back a day and
-    then closed has the date it was made for as its next — a series' ID
-    would make that next one the occurrence itself, and no row would come.
+    Two devices that close the same occurrence offline both create the next
+    one; with this ID it is one row, and sync merges it — whatever date each
+    of them gave it (one may keep the missed ones, the other catch up). It
+    comes from the occurrence before it, so a chain that went on differently
+    on each device still meets, occurrence by occurrence.
+
+    The series is there for a task that left one (reopened, or snoozed apart
+    from its next) and repeats again: that is another series
+    (``Task.leave_series``), with a next occurrence of its own.
     """
-    moment: datetime = due.value if due.is_floating else due.value.astimezone(UTC)
-    return TaskId(
-        uuid5(
-            _OCCURRENCE_NAMESPACE,
-            f"after|{previous_id}|{due.kind.value}|{moment.isoformat()}",
-        )
-    )
+    return TaskId(uuid5(_OCCURRENCE_NAMESPACE, f"next|{previous_id}|{series_id}"))
 
 
 def subtask_copy_id(parent_id: TaskId, source_id: TaskId) -> TaskId:
@@ -544,10 +542,10 @@ class Task(Entity):
         # 4. Call Task.create with the dynamically extracted parameters.
         # Everything the user defined for the series carries over; whatever
         # belongs to this occurrence (status, counters, calendar) starts over.
-        # Its ID comes from this one and the date: the same on every device.
+        # Its ID comes from this one: the same on every device.
         series_id: TaskId = self.series_id or self.id
         return Task.create(
-            task_id=occurrence_id(self.id, new_dd),
+            task_id=occurrence_id(self.id, series_id),
             now=now,
             user_id=self.user_id,
             title=self.title,
@@ -775,6 +773,17 @@ class Task(Entity):
         if rule is not None and self.series_id is None:
             self.series_id = self.id
         self._touch(now)
+
+    def next_occurrence_id(self) -> TaskId:
+        """The ID its next occurrence has, or will have (``occurrence_id``)."""
+        return occurrence_id(self.id, self.series_id or self.id)
+
+    def leave_series(self) -> None:
+        """Start a series of its own: its old one went on without it (its
+        next occurrence exists), and now it repeats again."""
+        self.series_id = TaskId(
+            uuid5(_OCCURRENCE_NAMESPACE, f"again|{self.id}|{self.series_id or self.id}")
+        )
 
     def set_tags(self, now: datetime, tags: frozenset[str]) -> None:
         """Replace the task's tags (already normalized: ``normalize_tags``)."""

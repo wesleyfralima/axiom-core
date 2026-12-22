@@ -104,10 +104,14 @@ async def closed_along(uow: UnitOfWork, task: Task, user_id: UserId) -> list[Tas
     before, or by itself, stays as it is."""
     if task.status not in (TaskStatus.DONE, TaskStatus.CANCELLED):
         return []
+    # The closing that stands: another device's may have lost to it in a sync
+    closed_as: TaskAction = (
+        TaskAction.COMPLETED if task.status is TaskStatus.DONE else TaskAction.CANCELLED
+    )
     closings: list[TaskHistoryEntry] = [
         e
         for e in await uow.task_history.list_for_task(task.id, user_id)
-        if e.action in (TaskAction.COMPLETED, TaskAction.CANCELLED)
+        if e.action == closed_as
     ]
     if not closings:
         return []
@@ -551,7 +555,7 @@ def shifted_due(
 async def add_occurrence(uow: UnitOfWork, occurrence: Task) -> Task | None:
     """Keep a series' next occurrence; None when it is there already.
 
-    Its ID comes from the series and the date, so the row may exist: made
+    Its ID comes from the occurrence before it, so the row may exist: made
     by another device, or before a reopen — then there is nothing to add;
     or taken away by an undo — then it comes back, as new.
     """

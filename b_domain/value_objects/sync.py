@@ -180,6 +180,11 @@ class SyncEntity(StrEnum):
 CREATED: str = "_created"
 """The field of a new row's operation; its value holds every field."""
 
+CREATED_LAST: str = "_created_last"
+"""Where a device keeps the clock of a row's last creation, when it is not the
+first (``CREATED``): a task's next occurrence can be made by two devices.
+Never sent."""
+
 DELETED: str = "_deleted"
 """The field of a row's deletion, which is final."""
 

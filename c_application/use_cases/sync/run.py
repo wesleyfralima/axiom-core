@@ -5,9 +5,11 @@ from b_domain.ports.providers import ClockProvider
 from b_domain.ports.sync_transport import PullPage, SyncTransport
 from b_domain.ports.use_case import UowFactoryType, UseCase
 from b_domain.services.sync_merge import MergePlan, plan_merge
+from b_domain.value_objects.identifiers import TaskId, UserId
 from b_domain.value_objects.sync import Hlc, SyncOperation, SyncState
 from c_application.dtos.sync_dtos import RunSyncInputDTO, RunSyncOutputDTO
 from c_application.use_cases.sync._common import joined_state
+from c_application.use_cases.sync._mend import bring_back_undone, tasks_of
 
 
 class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
@@ -83,7 +85,26 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
         self, server_url: str, request: RunSyncInputDTO
     ) -> tuple[int, int, int]:
         """Apply the other devices' operations, a page at a time; how many
-        came, how many rows changed, how many were dropped."""
+        came, how many rows changed, how many were dropped.
+
+        Once they are in (all, or the ones before the connection fell), what
+        they leave broken together is mended — never halfway through: a later
+        page may say why.
+        """
+        touched: set[TaskId] = set()
+        try:
+            return await self._pull_pages(server_url, request, touched)
+        finally:
+            if touched:
+                async with self.uow as uow:
+                    state: SyncState = await joined_state(uow)
+                    await bring_back_undone(uow, touched, UserId(state.account_id))
+
+    async def _pull_pages(
+        self, server_url: str, request: RunSyncInputDTO, touched: set[TaskId]
+    ) -> tuple[int, int, int]:
+        """The pages themselves; the tasks they bring news of go into
+        ``touched``."""
         pulled = changed = dropped = 0
         while True:
             async with self.uow as uow:
@@ -97,7 +118,11 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
                 theirs: list[SyncOperation] = [
                     op for op in page.operations if op.device_id != state.device_id.hex
                 ]
-                plan: MergePlan = plan_merge(theirs, await uow.sync.clocks(theirs))
+                plan: MergePlan = plan_merge(
+                    theirs,
+                    await uow.sync.clocks(theirs),
+                    await uow.sync.statuses(theirs),
+                )
                 await uow.sync.apply(plan)
                 clock: Hlc = (
                     state.clock.receive(plan.latest, self.clock.now())
@@ -107,6 +132,8 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
                 await uow.sync.save_state(
                     replace(state, clock=clock, cursor=page.cursor)
                 )
+            for row in plan.rows:
+                touched |= tasks_of(row.entity, row.entity_id, row.create)
             pulled += len(theirs)
             changed += len(plan.rows)
             dropped += len(plan.dropped)

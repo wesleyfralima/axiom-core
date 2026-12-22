@@ -234,6 +234,7 @@ class UpdateTaskUseCase(UseCase[UpdateTaskInputDTO, TaskOutputDTO]):
                     now, new_due, is_floating=is_floating, tz_name=tz_name
                 )
 
+            repeated: bool = task.recurrence is not None
             caught_up: bool = (
                 task.recurrence.catch_up if task.recurrence is not None else False
             )
@@ -248,6 +249,14 @@ class UpdateTaskUseCase(UseCase[UpdateTaskInputDTO, TaskOutputDTO]):
                     now,
                     calendar.is_business_day if calendar else weekdays_only,
                 )
+                if not repeated:
+                    # Reopened (or snoozed apart) and repeating again: its
+                    # old series went on without it, this is another one
+                    following: Task | None = await uow.tasks.get_by_id(
+                        task.next_occurrence_id()
+                    )
+                    if following is not None and following.deleted_at is None:
+                        task.leave_series()
             # Missed ones skipped or kept: as asked, else as it was (a new
             # rule too)
             catch_up: bool | None = (
