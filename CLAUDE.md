@@ -220,7 +220,11 @@ simulator: `python -m d_fake_infra`).
   told** (`sync/_unsettled.py`, `UnsettledDTO`, in `RunSyncUseCase` and
   `TodayUseCase`): what a merge did not keep of this device's is noted as
   it happens (`SyncState.notes`, for a day); two open occurrences of a
-  series are seen in the data. Sync carries
+  series are seen in the data. `sync/_inherit.py` hands an edit on to the
+  next occurrences another device made without it — worked out from the
+  history, written with no clock and no operation, so any edit of theirs
+  wins: a new field a next occurrence copies goes in its `_FIELDS`.
+  `sync/_behind.py`: a failed or old sync, for `today`. Sync carries
   results, not commands: a device applies the plan straight to its data —
   no use case, no event, no history entry. The device's side is the
   `SyncStore` port (`uow.sync`), which records every change as operations
@@ -386,9 +390,10 @@ there too.
   timer, `wrap`'s pause and discard (0.45.0, Part 3); offline devices
   converge — one next occurrence per closed one, a closing merged whole
   (0.46.0, product Backlog 07, Part 1); what they left unsettled, told
-  (0.47.0, Part 2).
+  (0.47.0, Part 2); edits handed on, a failed or old sync told (0.48.0,
+  Part 3).
   Backlog 01 only lacks the rest of Part 5 (showcase).
-- 1043 tests passing; **`make check` green**: mypy at zero (packages and
-  tests), ruff with `B`/`RUF`, coverage 88.6% over an 88.4% floor.
+- 1055 tests passing; **`make check` green**: mypy at zero (packages and
+  tests), ruff with `B`/`RUF`, coverage 88.7% over an 88.5% floor.
 - CI (`.github/workflows/ci.yml`) runs `make check` on `master` and on PRs;
   the repository is on GitHub since 2026-09-26.

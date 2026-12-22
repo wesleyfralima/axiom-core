@@ -6,6 +6,23 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.48.0] — 2026-12-22
+
+Product Backlog 07: the last item of Part 2, and Part 3 (axiom-cli 0.52.0).
+
+### Added
+- **`TodayOutputDTO.sync_behind`** (`SyncBehindDTO`, `sync/_behind.py`):
+  the last sync failed with changes waiting, or the last one that went
+  through is 24 hours old. A failure with nothing to send is not told.
+
+### Fixed
+- **An edit made on one device while another closed the task goes on to the
+  next occurrences** (`sync/_inherit.py`), as it does on one device: title,
+  description, priority, energy, context, estimate, tags and the strict due
+  date. The next one's own edits win; an edit of a closed occurrence is its
+  own. Every device works it out from the history: nothing more is sent.
+  Not the due date nor the rule, which the next one does not copy.
+
 ## [0.47.0] — 2026-12-22
 
 Product Backlog 07, Part 2: what a sync could not settle, told

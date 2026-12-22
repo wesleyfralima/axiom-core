@@ -14,6 +14,7 @@ from c_application.dtos.sync_dtos import (
     UnsettledDTO,
 )
 from c_application.use_cases.sync._common import joined_state
+from c_application.use_cases.sync._inherit import hand_on_edits
 from c_application.use_cases.sync._mend import bring_back_undone, tasks_of
 from c_application.use_cases.sync._unsettled import find_unsettled, take_note
 
@@ -113,6 +114,8 @@ class RunSyncUseCase(UseCase[RunSyncInputDTO, RunSyncOutputDTO]):
                 async with self.uow as uow:
                     state: SyncState = await joined_state(uow)
                     await bring_back_undone(uow, touched, UserId(state.account_id))
+                async with self.uow as uow:
+                    await hand_on_edits(uow, touched, UserId(state.account_id))
                 async with self.uow as uow:
                     await take_note(uow, touched, overruled, self.clock.now())
 

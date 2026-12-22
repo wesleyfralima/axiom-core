@@ -63,6 +63,24 @@ class RunSyncInputDTO(DTO):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SyncBehindDTO(DTO):
+    """The device may be behind the others: its last sync failed with
+    changes waiting, or is old.
+
+    Attributes:
+        last_sync_at (datetime | None): When a sync last went through.
+        old (bool): That was long ago (or never).
+        pending (int): Changes still waiting to be sent.
+        error (str | None): Why the last sync failed, if it did.
+    """
+
+    last_sync_at: datetime | None
+    old: bool
+    pending: int
+    error: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
 class UnsettledDTO(DTO):
     """Something about a task that devices left for the user to look at.
 

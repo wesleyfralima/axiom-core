@@ -10,15 +10,22 @@ from b_domain.entities import Task, User
 from b_domain.value_objects import RecurrenceInterval, TaskId, TaskStatus, Title, UserId
 from b_domain.value_objects.dates import AxiomDate
 from b_domain.value_objects.recurrences import SimpleIntervalRule
-from b_domain.value_objects.sync import Hlc, SyncNote, SyncState
+from b_domain.value_objects.sync import (
+    Hlc,
+    SyncEntity,
+    SyncNote,
+    SyncOperation,
+    SyncState,
+)
 from b_domain.value_objects.task_history import (
     SERIES_ENDS,
     TaskAction,
     TaskHistoryEntry,
 )
 from c_application.dtos.sync_dtos import UnsettledDTO
+from c_application.use_cases.sync._behind import sync_behind
 from c_application.use_cases.sync._unsettled import find_unsettled, take_note
-from tests.conftest import FakeUowFactory
+from tests.conftest import FakeSyncStore, FakeUnitOfWork, FakeUowFactory
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.uc]
 
@@ -210,3 +217,45 @@ async def test_only_the_account_the_device_syncs_is_told(
         assert state is not None
         await uow.sync.save_state(replace(state, account_id=uuid4()))
     assert await _found(fake_uow_factory, user) == []
+
+
+@pytest.mark.parametrize(
+    ("hours", "pending", "error", "told"),
+    [
+        (1, 0, None, None),
+        (1, 2, None, None),  # automatic sync off: they wait on purpose
+        (1, 0, "Offline.", None),  # nothing to send: the next one is as good
+        (1, 2, "Offline.", False),
+        (24, 0, None, True),
+        (24, 0, "Offline.", True),
+        (None, 2, None, True),
+    ],
+)
+async def test_a_sync_that_failed_or_is_old(
+    fake_uow_factory: FakeUowFactory,
+    user: User,
+    hours: int | None,
+    pending: int,
+    error: str | None,
+    told: bool | None,
+) -> None:
+    op = SyncOperation(
+        entity=SyncEntity.TASK,
+        entity_id=uuid4(),
+        field="title",
+        value="x",
+        hlc=Hlc.start(DEVICE),
+    )
+    async with fake_uow_factory() as uow:
+        assert isinstance(uow, FakeUnitOfWork)
+        state = await uow.sync.state()
+        assert state is not None
+        last = NOW - timedelta(hours=hours) if hours is not None else None
+        await uow.sync.save_state(replace(state, last_sync_at=last, last_error=error))
+        assert isinstance(uow.sync, FakeSyncStore)
+        uow.sync.outbox = [op] * pending
+
+        behind = await sync_behind(uow, user.id, NOW)
+        assert await sync_behind(uow, UserId(uuid4()), NOW) is None
+
+    assert (behind.old if behind else None) == told
