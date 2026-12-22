@@ -468,11 +468,19 @@ def _last_closings(
     entries: list[TaskHistoryEntry],
 ) -> dict[TaskId, TaskHistoryEntry]:
     """How each task ended, in these entries (oldest first): its last
-    completion or cancel, unless a reopen came after it."""
+    completion or cancel, unless a reopen came after it. Completed and
+    cancelled with no reopen between is two devices closing it on their own:
+    done wins, as in the sync (``SyncStatus``)."""
     closing: dict[TaskId, TaskHistoryEntry] = {}
     for entry in entries:
         if entry.action in _CLOSINGS:
-            closing[entry.task_id] = entry
+            before: TaskHistoryEntry | None = closing.get(entry.task_id)
+            if (
+                before is None
+                or before.action != TaskAction.COMPLETED
+                or entry.action == TaskAction.COMPLETED
+            ):
+                closing[entry.task_id] = entry
         elif entry.action == TaskAction.REOPENED:
             closing.pop(entry.task_id, None)
     return closing

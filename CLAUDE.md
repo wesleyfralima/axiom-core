@@ -123,10 +123,11 @@ simulator: `python -m d_fake_infra`).
   `CancelTaskInputDTO`, carried by the events to the handler
   (`Task.create_next_occurrence(now, catch_up)`; None: the rule's). Rules
   stored before 0.39.0 say `keep_missed`, ignored: all of them keep.
-- **The next occurrence's ID:** `occurrence_id(previous_id, due)` — from
-  the occurrence before it and its date, the same on every device; not
-  from the series (0.39.0: one moved back a day and closed had its own ID
-  as its next one's, and no row came).
+- **The next occurrence's ID:** `occurrence_id(previous_id, series_id)`
+  (`Task.next_occurrence_id()`) — from the occurrence before it, never
+  from its date (0.46.0): two devices that close the same one offline make
+  one row. A task that left its series and repeats again starts another
+  (`Task.leave_series`), or its next one would be the old series'.
 - **The radar:** `c_application/use_cases/task/radar.py` — put off
   (`SNOOZED`, or an `EDITED` due moved later, not `caused_by`, not undone)
   or missed in a row (the series' closed occurrences, the gaps a habit
@@ -209,7 +210,12 @@ simulator: `python -m d_fake_infra`).
   task there.
 - **Sync between devices:** `b_domain/value_objects/sync.py` (`Hlc`,
   `SyncOperation`, `FieldKey`) and `b_domain/services/sync_merge.py`
-  (`plan_merge`: last writer per field, final deletions). Sync carries
+  (`plan_merge`: last writer per field, final deletions; a task's edits
+  win over its creation elsewhere). **How a task stands is one value**
+  (`sync_status.py`, `SyncStatus`: every closing by its clock, what took
+  it back): done wins over cancelled, a closing over an open state that
+  did not know of it. After a pull, `sync/_mend.py` brings back a next
+  occurrence one device undid while another's closing stands. Sync carries
   results, not commands: a device applies the plan straight to its data —
   no use case, no event, no history entry. The device's side is the
   `SyncStore` port (`uow.sync`), which records every change as operations
@@ -372,9 +378,11 @@ there too.
   (0.42.0, product Backlog 08, Part 1); timers that tell the truth —
   one at a time enforced, `--at`, `discard` (0.43.0, product Backlog 09,
   Part 1); `--took` with a running timer (0.44.0, Part 2); the forgotten
-  timer, `wrap`'s pause and discard (0.45.0, Part 3).
+  timer, `wrap`'s pause and discard (0.45.0, Part 3); offline devices
+  converge — one next occurrence per closed one, a closing merged whole
+  (0.46.0, product Backlog 07, Part 1).
   Backlog 01 only lacks the rest of Part 5 (showcase).
-- 959 tests passing; **`make check` green**: mypy at zero (packages and
-  tests), ruff with `B`/`RUF`, coverage 88.1% over an 87.9% floor.
+- 1025 tests passing; **`make check` green**: mypy at zero (packages and
+  tests), ruff with `B`/`RUF`, coverage 88.4% over an 88.2% floor.
 - CI (`.github/workflows/ci.yml`) runs `make check` on `master` and on PRs;
   the repository is on GitHub since 2026-09-26.
