@@ -240,7 +240,10 @@ simulator: `python -m d_fake_infra`).
   (`SyncServerUseCase`), not a unit of work: the server has no task schema.
   **Every device of an account runs the same `major.minor`** (`AppVersion`;
   fixes may differ): push, pull and joining refuse a device behind the
-  newest (`UpdateRequiredError`).
+  newest (`UpdateRequiredError`). **A browser of the web app is a
+  `SyncDevice` with `web=True`** (`web_session.py`): it never pushes or
+  pulls, and ends after 30 days unused. Whoever takes a password goes
+  through `PasswordUseCase` (`_password.py`), which limits the wrong ones.
 - **Relations:** `c_application/use_cases/task/relations.py` — no loops
   (`check_parent`, `check_dependency`), what `show` tells (`relations_of`).
   Dependencies are kept once done: a task waits (`TaskStatus.BLOCKED`)
@@ -394,7 +397,7 @@ there too.
   Part 3); a transport that keeps its connection, events relayed with no
   unit of work open (0.49.0, Part 4).
   Backlog 01 only lacks the rest of Part 5 (showcase).
-- 1056 tests passing; **`make check` green**: mypy at zero (packages and
+- 1066 tests passing; **`make check` green**: mypy at zero (packages and
   tests), ruff with `B`/`RUF`, coverage 88.7% over an 88.5% floor.
 - CI (`.github/workflows/ci.yml`) runs `make check` on `master` and on PRs;
   the repository is on GitHub since 2026-09-26.

@@ -8,10 +8,13 @@ anyone sync.
 import hashlib
 import secrets
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from a_core import ValueObject
+
+WEB_SESSION: timedelta = timedelta(days=30)
+"""How long a browser stays logged in without being used."""
 
 
 def new_secret(nbytes: int = 32) -> str:
@@ -58,6 +61,9 @@ class SyncDevice(ValueObject):
         revoked_at (datetime | None): When it was revoked, if it was.
         app_version (str | None): The app's version it last synced with
             (None: one from before versions were sent).
+        web (bool): A browser logged in to the web app, not a device that
+            syncs: it works on the server's copy, so it neither pushes nor
+            pulls, and it ends when it is not used (``WEB_SESSION``).
     """
 
     device_id: UUID
@@ -68,3 +74,28 @@ class SyncDevice(ValueObject):
     last_seen_at: datetime | None = None
     revoked_at: datetime | None = None
     app_version: str | None = None
+    web: bool = False
+
+    def has_ended(self, now: datetime) -> bool:
+        """Whether a browser's session ended for not being used."""
+        used: datetime = self.last_seen_at or self.joined_at
+        return self.web and now - used > WEB_SESSION
+
+
+@dataclass(frozen=True, kw_only=True)
+class LoginAttempt(ValueObject):
+    """A password tried, kept for as long as it counts (``use_cases/
+    sync_server/_password.py``). The username and the address are hashed: a
+    password typed in the wrong field is not kept.
+
+    Attributes:
+        attempt_id (UUID): The attempt.
+        username_hash (str): The username tried, whatever its case.
+        address_hash (str | None): Where it came from, when known.
+        at (datetime): When.
+    """
+
+    attempt_id: UUID
+    username_hash: str
+    address_hash: str | None
+    at: datetime

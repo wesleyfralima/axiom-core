@@ -48,6 +48,8 @@ class RegisterSyncDeviceInputDTO(DTO):
         device_id (str): The device's ID (it chooses it).
         device_name (str): What the owner calls it (up to 64 characters).
         app_version (str | None): The app's version on it.
+        address (str | None): Where the request comes from (wrong passwords
+            are counted by it).
     """
 
     username: str
@@ -55,6 +57,7 @@ class RegisterSyncDeviceInputDTO(DTO):
     device_id: str
     device_name: str
     app_version: str | None = None
+    address: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -139,3 +142,55 @@ class ServerDeviceOutputDTO(DTO):
     last_seen_at: str | None
     revoked: bool
     app_version: str | None = None
+    web: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class LogInInputDTO(DTO):
+    """Request to log a browser in to the web app.
+
+    Attributes:
+        username (str): The account's username.
+        password (str): Its password.
+        name (str): What the browser is ("Chrome on Android").
+        address (str | None): Where the request comes from.
+        replaces (str | None): The token this browser had, which ends.
+    """
+
+    username: str
+    password: str = field(repr=False)
+    name: str
+    address: str | None = None
+    replaces: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True, kw_only=True)
+class LoggedInOutputDTO(DTO):
+    """A browser logged in: its account and its token (shown once)."""
+
+    account_id: str
+    username: str
+    token: str = field(repr=False)
+
+
+@dataclass(frozen=True, kw_only=True)
+class WebSessionOutputDTO(DTO):
+    """A browser's session, still good."""
+
+    account_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class WebAccountOutputDTO(DTO):
+    """The account as its owner sees it in the web app.
+
+    Attributes:
+        username (str): The account's username.
+        session_id (str): Which of the devices is asking.
+        devices (list[ServerDeviceOutputDTO]): Where the account is open:
+            the devices that sync and the browsers logged in.
+    """
+
+    username: str
+    session_id: str
+    devices: list[ServerDeviceOutputDTO]

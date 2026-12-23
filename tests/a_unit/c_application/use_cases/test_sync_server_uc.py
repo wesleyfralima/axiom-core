@@ -27,7 +27,12 @@ from b_domain.ports.sync_transport import (
 )
 from b_domain.value_objects.app_version import AppVersion
 from b_domain.value_objects.sync import Hlc, SyncEntity, SyncOperation
-from b_domain.value_objects.sync_server import SyncAccount, SyncDevice, secret_hash
+from b_domain.value_objects.sync_server import (
+    LoginAttempt,
+    SyncAccount,
+    SyncDevice,
+    secret_hash,
+)
 from c_application.dtos.sync_dtos import (
     JoinSyncInputDTO,
     RevokeSyncDeviceInputDTO,
@@ -79,6 +84,7 @@ class MemoryServerStore(SyncServerStore):
     accounts: dict[UUID, SyncAccount] = field(default_factory=dict)
     by_id: dict[UUID, SyncDevice] = field(default_factory=dict)
     log: list[tuple[UUID, SyncOperation]] = field(default_factory=list)
+    attempts: list[LoginAttempt] = field(default_factory=list)
     lose_the_race: bool = False
 
     async def add_invite(self, code_hash: str, now: datetime) -> None:
@@ -106,6 +112,31 @@ class MemoryServerStore(SyncServerStore):
 
     async def account_exists(self, account_id: UUID) -> bool:
         return account_id in self.accounts
+
+    async def account(self, account_id: UUID) -> SyncAccount | None:
+        return self.accounts.get(account_id)
+
+    async def add_login_attempt(
+        self, attempt: LoginAttempt, forget_before: datetime
+    ) -> None:
+        self.attempts = [a for a in self.attempts if a.at >= forget_before]
+        self.attempts.append(attempt)
+
+    async def login_attempts(
+        self, username_hash: str, address_hash: str | None, since: datetime
+    ) -> list[LoginAttempt]:
+        return [
+            a
+            for a in self.attempts
+            if a.at >= since
+            and (
+                a.username_hash == username_hash
+                or (address_hash is not None and a.address_hash == address_hash)
+            )
+        ]
+
+    async def drop_login_attempts(self, attempt_ids: Sequence[UUID]) -> None:
+        self.attempts = [a for a in self.attempts if a.attempt_id not in attempt_ids]
 
     async def add_device(self, device: SyncDevice) -> None:
         self.by_id[device.device_id] = device

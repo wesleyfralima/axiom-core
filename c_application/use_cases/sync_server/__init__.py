@@ -1,8 +1,9 @@
-"""The sync server's side: invites, accounts, devices, push and pull.
+"""The sync server's side: invites, accounts, devices, push and pull, and
+the web app's sessions.
 
-The server keeps the log and nothing else: it never applies an operation,
-never needs the task schema and never knows the merge rule — what end-to-end
-encryption will need later.
+These use cases only keep the log: they never apply an operation nor know
+the merge rule. What the web app works on is a copy of the account made from
+it, one more device (axiom-enterprise's ``AccountCopies``).
 """
 
 from ._common import MAX_BATCH, MAX_CLOCK_AHEAD, SyncServerUseCase
@@ -12,6 +13,12 @@ from .devices import ListServerDevicesUseCase, RevokeServerDeviceUseCase
 from .invite import CreateInviteUseCase
 from .pull import ServePullUseCase
 from .push import AcceptPushUseCase
+from .web_session import (
+    LogInUseCase,
+    LogOutUseCase,
+    WebAccountUseCase,
+    WebSessionUseCase,
+)
 
 __all__ = [
     "MAX_BATCH",
@@ -20,8 +27,12 @@ __all__ = [
     "CreateInviteUseCase",
     "CreateSyncAccountUseCase",
     "ListServerDevicesUseCase",
+    "LogInUseCase",
+    "LogOutUseCase",
     "RegisterSyncDeviceUseCase",
     "RevokeServerDeviceUseCase",
     "ServePullUseCase",
     "SyncServerUseCase",
+    "WebAccountUseCase",
+    "WebSessionUseCase",
 ]
