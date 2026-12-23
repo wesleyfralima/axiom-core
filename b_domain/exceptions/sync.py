@@ -1,3 +1,6 @@
+from datetime import datetime
+from math import ceil
+
 from a_core import DomainException
 
 
@@ -63,6 +66,33 @@ class DeviceNotAllowedError(SyncRefusedError):
 
     def __init__(self) -> None:
         super().__init__("This device is not allowed to sync: join again.")
+
+
+class SessionEndedError(DeviceNotAllowedError):
+    """A browser was logged out for not being used."""
+
+    def __init__(self) -> None:
+        super(DeviceNotAllowedError, self).__init__(
+            "This session ended for not being used: log in again."
+        )
+
+
+class TooManyAttemptsError(SyncRefusedError):
+    """Too many wrong passwords in a short time.
+
+    Attributes:
+        retry_at (datetime): When the next one may be tried.
+        seconds (int): How long that is from now.
+    """
+
+    def __init__(self, retry_at: datetime, now: datetime) -> None:
+        self.retry_at = retry_at
+        self.seconds: int = max(ceil((retry_at - now).total_seconds()), 1)
+        minutes: int = ceil(self.seconds / 60)
+        super().__init__(
+            f"Too many tries. You can try again in {minutes} "
+            f"minute{'' if minutes == 1 else 's'}."
+        )
 
 
 class WrongCredentialsError(SyncRefusedError):

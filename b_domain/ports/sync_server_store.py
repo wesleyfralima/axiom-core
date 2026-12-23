@@ -6,7 +6,7 @@ from datetime import datetime
 from uuid import UUID
 
 from b_domain.value_objects.sync import SyncOperation
-from b_domain.value_objects.sync_server import SyncAccount, SyncDevice
+from b_domain.value_objects.sync_server import LoginAttempt, SyncAccount, SyncDevice
 
 
 class SyncServerStore(ABC):
@@ -41,6 +41,28 @@ class SyncServerStore(ABC):
     @abstractmethod
     async def account_exists(self, account_id: UUID) -> bool:
         """Whether an account has this ID."""
+
+    @abstractmethod
+    async def account(self, account_id: UUID) -> SyncAccount | None:
+        """The account with this ID."""
+
+    @abstractmethod
+    async def add_login_attempt(
+        self, attempt: LoginAttempt, forget_before: datetime
+    ) -> None:
+        """Keep an attempt, and forget the ones older than
+        ``forget_before``."""
+
+    @abstractmethod
+    async def login_attempts(
+        self, username_hash: str, address_hash: str | None, since: datetime
+    ) -> list[LoginAttempt]:
+        """The attempts since a moment with this username, or from this
+        address, in order."""
+
+    @abstractmethod
+    async def drop_login_attempts(self, attempt_ids: Sequence[UUID]) -> None:
+        """Forget these attempts."""
 
     @abstractmethod
     async def add_device(self, device: SyncDevice) -> None:

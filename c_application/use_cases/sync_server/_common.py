@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from a_core.exceptions import ValidationException
-from b_domain.exceptions.sync import DeviceNotAllowedError, UpdateRequiredError
+from b_domain.exceptions.sync import (
+    DeviceNotAllowedError,
+    SessionEndedError,
+    UpdateRequiredError,
+)
 from b_domain.ports.providers import ClockProvider
 from b_domain.ports.sync_server_store import SyncServerStore
 from b_domain.value_objects.app_version import AppVersion
@@ -38,14 +42,29 @@ class SyncServerUseCase[TRequest, TResponse](ABC):
     async def execute(self, request: TRequest) -> TResponse:
         """Run it."""
 
-    async def _device(self, token: str) -> SyncDevice:
-        """The device a token belongs to.
+    async def _caller(self, token: str) -> SyncDevice:
+        """The device or the browser a token belongs to.
 
         Raises:
             DeviceNotAllowedError: If the token is unknown or revoked.
+            SessionEndedError: If it is a browser's, unused for too long.
         """
         device: SyncDevice | None = await self.store.device_by_token(secret_hash(token))
         if device is None or device.revoked_at is not None:
+            raise DeviceNotAllowedError()
+        if device.has_ended(self.clock.now()):
+            raise SessionEndedError()
+        return device
+
+    async def _device(self, token: str) -> SyncDevice:
+        """The device a token belongs to: one that syncs, not a browser.
+
+        Raises:
+            DeviceNotAllowedError: If the token is unknown, revoked or a
+                browser's.
+        """
+        device: SyncDevice = await self._caller(token)
+        if device.web:
             raise DeviceNotAllowedError()
         return device
 
@@ -96,12 +115,14 @@ def parse_uuid(text: str, what: str) -> UUID:
         raise ValidationException(f"Not a valid {what}: {text!r}.") from e
 
 
-def device_output(device: SyncDevice) -> ServerDeviceOutputDTO:
+def device_output(device: SyncDevice, now: datetime) -> ServerDeviceOutputDTO:
+    """A device to show; a browser's session that ended counts as revoked."""
     return ServerDeviceOutputDTO(
         device_id=str(device.device_id),
         name=device.name,
         joined_at=device.joined_at.isoformat(),
         last_seen_at=device.last_seen_at.isoformat() if device.last_seen_at else None,
-        revoked=device.revoked_at is not None,
+        revoked=device.revoked_at is not None or device.has_ended(now),
         app_version=device.app_version,
+        web=device.web,
     )

@@ -1,0 +1,135 @@
+"""The web app's way in: a browser logs in, works for as long as it is used,
+and logs out. It is kept among the account's devices, so it is seen and
+revoked like one."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from uuid import uuid4
+
+from b_domain.exceptions.sync import DeviceNotAllowedError
+from b_domain.ports.sync_server_store import SyncServerStore
+from b_domain.value_objects.sync_server import (
+    SyncAccount,
+    SyncDevice,
+    new_secret,
+    secret_hash,
+)
+from c_application.dtos.sync_server_dtos import (
+    LoggedInOutputDTO,
+    LogInInputDTO,
+    ServerTokenInputDTO,
+    WebAccountOutputDTO,
+    WebSessionOutputDTO,
+)
+from c_application.use_cases.sync_server._common import (
+    SyncServerUseCase,
+    device_output,
+)
+from c_application.use_cases.sync_server._password import PasswordUseCase
+
+SEEN_EVERY: timedelta = timedelta(hours=1)
+"""How often a session's use is noted: not on every request."""
+
+
+class _WebSessionUseCase[TRequest, TResponse](SyncServerUseCase[TRequest, TResponse]):
+    async def _session(self, token: str) -> SyncDevice:
+        """The browser a token belongs to; using it keeps it logged in.
+
+        Raises:
+            DeviceNotAllowedError: If the token is unknown, revoked or a
+                syncing device's.
+            SessionEndedError: If it was not used for too long.
+        """
+        session: SyncDevice = await self._caller(token)
+        if not session.web:
+            raise DeviceNotAllowedError()
+        now: datetime = self.clock.now()
+        if now - (session.last_seen_at or session.joined_at) >= SEEN_EVERY:
+            await self.store.seen(session.device_id, now)
+        return session
+
+
+class LogInUseCase(PasswordUseCase[LogInInputDTO, LoggedInOutputDTO]):
+    """Log a browser in with the account's username and password."""
+
+    async def execute(self, request: LogInInputDTO) -> LoggedInOutputDTO:
+        """Log it in.
+
+        Raises:
+            WrongCredentialsError: If the username or password is wrong.
+            TooManyAttemptsError: After too many wrong ones.
+        """
+        account: SyncAccount = await self._check_password(
+            request.username, request.password, request.address
+        )
+        now: datetime = self.clock.now()
+        if request.replaces:
+            await _end(self.store, request.replaces, now)
+        token: str = new_secret()
+        await self.store.add_device(
+            SyncDevice(
+                device_id=uuid4(),
+                account_id=account.account_id,
+                name=request.name.strip()[:64] or "A browser",
+                token_hash=secret_hash(token),
+                joined_at=now,
+                web=True,
+            )
+        )
+        return LoggedInOutputDTO(
+            account_id=str(account.account_id), username=account.username, token=token
+        )
+
+
+class WebSessionUseCase(_WebSessionUseCase[ServerTokenInputDTO, WebSessionOutputDTO]):
+    """Whose a browser's request is."""
+
+    async def execute(self, request: ServerTokenInputDTO) -> WebSessionOutputDTO:
+        """Find it.
+
+        Raises:
+            DeviceNotAllowedError: If the browser is not logged in.
+            SessionEndedError: If it was not used for too long.
+        """
+        session: SyncDevice = await self._session(request.token)
+        return WebSessionOutputDTO(account_id=str(session.account_id))
+
+
+class WebAccountUseCase(_WebSessionUseCase[ServerTokenInputDTO, WebAccountOutputDTO]):
+    """The account, and where it is open."""
+
+    async def execute(self, request: ServerTokenInputDTO) -> WebAccountOutputDTO:
+        """Read it.
+
+        Raises:
+            DeviceNotAllowedError: If the browser is not logged in.
+            SessionEndedError: If it was not used for too long.
+        """
+        session: SyncDevice = await self._session(request.token)
+        account: SyncAccount | None = await self.store.account(session.account_id)
+        assert account is not None  # its sessions go with it
+        now: datetime = self.clock.now()
+        devices = [
+            device_output(d, now) for d in await self.store.devices(session.account_id)
+        ]
+        return WebAccountOutputDTO(
+            username=account.username,
+            session_id=str(session.device_id),
+            devices=[d for d in devices if not d.revoked],
+        )
+
+
+class LogOutUseCase(SyncServerUseCase[ServerTokenInputDTO, None]):
+    """Log a browser out. One that was not logged in stays so."""
+
+    async def execute(self, request: ServerTokenInputDTO) -> None:
+        """End the session."""
+        await _end(self.store, request.token, self.clock.now())
+
+
+async def _end(store: SyncServerStore, token: str, now: datetime) -> None:
+    """End a browser's session, if the token is one's."""
+    session: SyncDevice | None = await store.device_by_token(secret_hash(token))
+    if session is not None and session.web and session.revoked_at is None:
+        await store.revoke_device(session.device_id, now)

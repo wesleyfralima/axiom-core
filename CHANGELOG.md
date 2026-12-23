@@ -6,6 +6,26 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.50.0] — 2026-12-23
+
+Product Backlog 10, Part 2: the web app's way in (axiom-enterprise 0.39.0,
+axiom-web 0.7.0). Nothing that syncs changes: a device on 0.49.0 and a
+server on this one understand each other.
+
+### Added
+- **A browser's session** (`sync_server/web_session.py`): `LogInUseCase`,
+  `WebSessionUseCase` (whose a request is), `WebAccountUseCase` (the account
+  and where it is open) and `LogOutUseCase`. It is kept among the account's
+  devices (`SyncDevice.web`), so it is listed and revoked like one, but it
+  neither pushes nor pulls. It ends after 30 days without being used
+  (`WEB_SESSION`, `SessionEndedError`).
+- **A limit on wrong passwords** (`sync_server/_password.py`,
+  `TooManyAttemptsError`), for browsers and for devices joining: in 15
+  minutes, 5 for a username from an address, 20 from an address, 30 for a
+  username. An unknown username takes as long as a wrong password.
+- `SyncServerStore`: `account`, `add_login_attempt`, `login_attempts` and
+  `drop_login_attempts`.
+
 ## [0.49.0] — 2026-12-22
 
 Product Backlog 07, Part 4 (axiom-enterprise 0.37.0, axiom-cli 0.53.0).

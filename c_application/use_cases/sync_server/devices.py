@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
@@ -28,14 +29,18 @@ class ListServerDevicesUseCase(
         Raises:
             DeviceNotAllowedError: If the token is unknown or revoked.
         """
-        device: SyncDevice = await self._device(request.token)
-        return [device_output(d) for d in await self.store.devices(device.account_id)]
+        caller: SyncDevice = await self._caller(request.token)
+        now: datetime = self.clock.now()
+        return [
+            device_output(d, now) for d in await self.store.devices(caller.account_id)
+        ]
 
 
 class RevokeServerDeviceUseCase(
     SyncServerUseCase[RevokeServerDeviceInputDTO, ServerDeviceOutputDTO]
 ):
-    """Revoke one of the account's devices (a lost phone)."""
+    """Revoke one of the account's devices (a lost phone), or log a browser
+    out."""
 
     async def execute(
         self, request: RevokeServerDeviceInputDTO
@@ -47,7 +52,7 @@ class RevokeServerDeviceUseCase(
             ValidationException: If the ID is not valid.
             EntityNotFound: If the account has no such device.
         """
-        me: SyncDevice = await self._device(request.token)
+        me: SyncDevice = await self._caller(request.token)
         device_id: UUID = parse_uuid(request.device_id, "device ID")
         target: SyncDevice | None = await self.store.device(device_id)
         if target is None or target.account_id != me.account_id:
@@ -55,14 +60,4 @@ class RevokeServerDeviceUseCase(
         now: datetime = self.clock.now()
         if target.revoked_at is None:
             await self.store.revoke_device(device_id, now)
-        return device_output(
-            SyncDevice(
-                device_id=target.device_id,
-                account_id=target.account_id,
-                name=target.name,
-                token_hash=target.token_hash,
-                joined_at=target.joined_at,
-                last_seen_at=target.last_seen_at,
-                revoked_at=target.revoked_at or now,
-            )
-        )
+        return device_output(replace(target, revoked_at=target.revoked_at or now), now)
