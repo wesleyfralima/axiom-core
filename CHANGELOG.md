@@ -6,6 +6,12 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.57.0] — 2026-12-24
+
+### Fixed
+- A context's new name reaches the saved views limited to it: they kept the
+  old one, and then found no such context.
+
 ## [0.56.0] — 2026-12-24
 
 Product Backlog 10: the web app's contexts. Nothing new is stored nor synced.
