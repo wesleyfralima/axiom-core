@@ -53,6 +53,10 @@ class CreateTaskInputDTO(DTO):
     # Recurrence configuration
     recurrence: RecurrenceInputDTO | None = None
 
+    # The ID it will have, a UUID of whoever asks: a phone with no connection
+    # makes the task before anybody knows, and changes it (None: a new one)
+    task_id: str | None = None
+
 
 @dataclass(frozen=True, kw_only=True)
 class AddSubtasksInputDTO(DTO):

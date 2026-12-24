@@ -149,6 +149,21 @@ class CreateTaskUseCase(UseCase[CreateTaskInputDTO, TaskOutputDTO]):
         )
 
 
+async def _own_id(uow: UnitOfWork, asked: str | None) -> TaskId | None:
+    """The ID the task was asked to have.
+
+    Raises:
+        ValidationException: If it is not a UUID, or a task has it already (a
+            deleted one too).
+    """
+    if asked is None:
+        return None
+    task_id: TaskId = TaskId.from_string(asked)
+    if await uow.tasks.get_by_id(task_id) is not None:
+        raise ValidationException("There is a task with this ID already.")
+    return task_id
+
+
 async def make_task(
     uow: UnitOfWork,
     dto: CreateTaskInputDTO,
@@ -175,6 +190,7 @@ async def make_task(
         tuple[Task, Context | None]: The task and its context.
     """
     user_id_vo: UserId = user.id
+    task_id: TaskId | None = await _own_id(uow, dto.task_id)
     title_vo: Title = Title(dto.title)
     tags: frozenset[str] = normalize_tags(dto.tags)
     description_vo: Description = Description(
@@ -305,6 +321,7 @@ async def make_task(
         strict_due=dto.strict_due,
         tags=tags,
         caused_by=caused_by,
+        task_id=task_id,
     )
     if parent is not None:
         fit_under(
