@@ -17,14 +17,13 @@ from datetime import date, datetime, timedelta
 from a_core import DTO
 from a_core.exceptions import ValidationException
 from b_domain.entities import Task
-from b_domain.ports.repositories.filters import TaskFilter
 from b_domain.ports.unit_of_work import UnitOfWork
 from b_domain.ports.use_case import UseCase
-from b_domain.value_objects import TaskStatus, UserId
+from b_domain.value_objects import UserId
 from b_domain.value_objects.work_calendar import CalendarDay, WorkCalendar
 from c_application.dtos.task_dtos import DayLoadDTO, TaskOutputDTO
 from c_application.use_cases.task.capacity import available_minutes, planned_by_day
-from c_application.use_cases.task.today import Day, collect_day
+from c_application.use_cases.task.today import Day, collect_day, undated
 from c_application.utils.date_input import end_of_day
 from c_application.utils.work_calendar import load_work_calendar
 
@@ -212,24 +211,12 @@ class AgendaUseCase(UseCase[AgendaRequest, AgendaOutputDTO]):
             agenda: Agenda = await collect_agenda(
                 uow, user_id, self.clock.now(), request.days
             )
-            undated: list[Task] = [
-                t
-                for t in await uow.tasks.list(
-                    TaskFilter(
-                        user_id=user_id,
-                        exclude_statuses=TaskStatus.closed(),
-                        has_due_date=False,
-                        only_roots=True,
-                        limit=10_000,
-                    )
-                )
-                if t.due_date is None
-            ]
-            undated.sort(key=lambda t: t.created_at, reverse=True)
+            waiting: list[Task] = await uow.tasks.list(undated(user_id))
+            waiting.sort(key=lambda t: t.created_at, reverse=True)
             return AgendaOutputDTO(
                 today=agenda.base.today,
                 days=[await day_output(uow, agenda, d) for d in agenda.days],
-                undated=[await agenda.base.shown(uow, t) for t in undated],
+                undated=[await agenda.base.shown(uow, t) for t in waiting],
             )
 
 

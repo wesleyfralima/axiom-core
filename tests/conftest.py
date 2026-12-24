@@ -153,6 +153,8 @@ class FakeTaskRepository(TaskRepository):
             results = [
                 t for t in results if (t.context_id is not None) == filters.has_context
             ]
+        if filters.only_roots:
+            results = [t for t in results if t.parent_id is None]
         if filters.has_due_date is not None:
             results = [
                 t for t in results if (t.due_date is not None) == filters.has_due_date

@@ -224,6 +224,46 @@ async def running_timer(
     )
 
 
+@dataclass(frozen=True, kw_only=True)
+class PausedTimerDTO(DTO):
+    """The task whose timer was stopped last, while none runs.
+
+    Attributes:
+        task_id (str): Its task.
+        minutes (int): Its time so far, every session counted.
+        since (datetime): When it was stopped (an instant).
+    """
+
+    task_id: str
+    minutes: int
+    since: datetime
+
+
+async def paused_timer(
+    uow: UnitOfWork, tasks: list[Task], user_id: UserId, start: datetime, now: datetime
+) -> PausedTimerDTO | None:
+    """The one of ``tasks`` whose timer was the last to stop since ``start``
+    (a discarded session was no work: it is not a pause)."""
+    entries: list[TimeEntry] = [
+        e
+        for e in await uow.time_entries.search(
+            TimeEntryFilter(user_id=user_id, limit=10_000, started_after=start)
+        )
+        if e.end_time is not None and not e.discarded
+    ]
+    if not entries:
+        return None
+    last: TimeEntry = max(entries, key=lambda e: _aware(e.end_time or e.start_time))
+    if last.task_id not in {t.id for t in tasks}:
+        return None
+    minutes, _ = await time_of(uow, last.task_id, now)
+    return PausedTimerDTO(
+        task_id=str(last.task_id),
+        minutes=minutes,
+        since=_aware(last.end_time or last.start_time),
+    )
+
+
 def _day_end_after(since: datetime, prefs: UserPrefs) -> datetime:
     """The end of the productive day a moment falls in (or the next one, when
     it falls between two): ``day_start`` plus the day's length — past
