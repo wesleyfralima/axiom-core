@@ -28,6 +28,7 @@ from b_domain.ports.repositories.filters import (
     TimeEntryFilter,
     UserFilter,
 )
+from b_domain.ports.repositories.sync_store import Row
 from b_domain.ports.repositories.task_view_repository import TaskViewRepository
 from b_domain.ports.repositories.time_entry_repository import TimeEntryRepository
 from b_domain.ports.unit_of_work import UnitOfWork
@@ -707,6 +708,12 @@ class FakeSyncStore(SyncStore):
                     clock
                 )
         return clock
+
+    async def everything(self, user_id: UserId) -> dict[SyncEntity, list[Row]]:
+        kinds: dict[SyncEntity, list[Row]] = {}
+        for (entity, entity_id), fields in self.rows.items():
+            kinds.setdefault(entity, []).append((entity_id, dict(fields)))
+        return kinds
 
     async def adopt_account(self, local: UserId, account: UserId) -> None:
         self.adopted.append((local, account))

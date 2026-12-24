@@ -156,3 +156,40 @@ class UserOutputDTO(DTO):
     # UX essentials
     timezone: str
     language: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExportInputDTO(DTO):
+    """Request for everything a user has.
+
+    Attributes:
+        user_id (str): The user.
+    """
+
+    user_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExportOutputDTO(DTO):
+    """Everything a user has, each row a dictionary of plain values (JSON).
+
+    Attributes:
+        exported_at (str): When it was read.
+        account (dict): The username, the e-mail and the preferences.
+        contexts (list[dict]): The contexts.
+        days (list[dict]): The days off and the ones worked anyway.
+        tasks (list[dict]): Every task, the done, dropped and deleted ones
+            (until they are purged) too.
+        timers (list[dict]): The time worked on tasks.
+        history (list[dict]): What happened to each task.
+        views (list[dict]): The saved views.
+    """
+
+    exported_at: str
+    account: dict[str, Any]
+    contexts: list[dict[str, Any]]
+    days: list[dict[str, Any]]
+    tasks: list[dict[str, Any]]
+    timers: list[dict[str, Any]]
+    history: list[dict[str, Any]]
+    views: list[dict[str, Any]]
