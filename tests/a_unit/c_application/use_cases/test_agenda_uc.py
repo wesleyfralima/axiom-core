@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
-from a_core.exceptions import ValidationException
+from a_core.exceptions import EntityNotFound, ValidationException
 from b_domain.entities import User
 from b_domain.value_objects import RecurrenceInterval
 from b_domain.value_objects.work_calendar import CalendarDay, CalendarDayKind
@@ -27,11 +27,13 @@ from c_application.use_cases import (
     CompleteTaskUseCase,
     CreateTaskUseCase,
     EvenOutUseCase,
+    FitInUseCase,
     PlanRestUseCase,
     SnoozeTaskUseCase,
 )
 from c_application.use_cases.task.agenda import AgendaOutputDTO, AgendaRequest
 from c_application.use_cases.task.even_out import EvenOutRequest
+from c_application.use_cases.task.fit_in import FitInRequest
 from c_application.use_cases.task.plan_rest import (
     PlannedTaskDTO,
     PlanReason,
@@ -323,3 +325,44 @@ async def test_nothing_moves_when_every_day_fits_or_none_has_room(
 
     await add(deps, user, "Too long for any day", "tomorrow", 600)
     assert await even(deps, user) == [("Light", on(23))]
+
+
+async def test_a_task_with_no_time_fits_in_the_day(
+    use_case_context: UseCaseDeps, user: User, fake_clock: FakeClock
+) -> None:
+    deps = use_case_context
+
+    async def fits(minutes: int, clock: str = "10:12") -> str | None:
+        hour, minute = (int(part) for part in clock.split(":"))
+        fake_clock.set_time(datetime(2026, 12, 21, hour, minute, 30, tzinfo=UTC))
+        coffee = await add(deps, user, f"Coffee {minutes} {clock}", "today", minutes)
+        found = await FitInUseCase(**deps).execute(
+            FitInRequest(user_id=str(user.id), task_id_prefix=coffee.id)
+        )
+        return f"{found.at:%H:%M}" if found.at else None
+
+    assert await fits(15) == "10:15"
+    # Before the day starts, at its start
+    assert await fits(15, "06:00") == "08:00"
+    await add(deps, user, "Report", "today 09:00", 90)
+    gym = await add(deps, user, "Gym", "today 12:00", 60)
+    done = await add(deps, user, "Lunch", "today 13:00", 55)
+    await CompleteTaskUseCase(**deps).execute(
+        TaskByUserRequest(user_id=str(user.id), task_id_prefix=done.id)
+    )
+    assert await fits(15) == "10:30"
+    assert await fits(90) == "10:30"
+    # After the gym and the lunch, on a quarter
+    assert await fits(100) == "14:00"
+    # Its own time is not in its way
+    moved = await FitInUseCase(**deps).execute(
+        FitInRequest(user_id=str(user.id), task_id_prefix=gym.id)
+    )
+    assert moved.at == datetime(2026, 12, 21, 10, 30)
+    assert await fits(240) == "14:00"
+    assert await fits(241) is None
+    assert await fits(15, "17:50") is None
+    with pytest.raises(EntityNotFound):
+        await FitInUseCase(**deps).execute(
+            FitInRequest(user_id=str(user.id), task_id_prefix="abcdef12")
+        )

@@ -6,6 +6,14 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.53.0] — 2026-12-24
+
+Product Backlog 10: the web app's "Fit in". Nothing new is stored nor synced.
+
+### Added
+- `FitInUseCase`: the first free time today for a task with none — from now
+  on, at a quarter of an hour, within the productive day.
+
 ## [0.52.0] — 2026-12-24
 
 Product Backlog 10: what the web app's Review screen says. Nothing new is

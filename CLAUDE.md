@@ -168,8 +168,8 @@ simulator: `python -m d_fake_infra`).
   on, each day's tasks, the occurrences to come (projected, counted in its
   load) and its days off by name; `plan_rest.py` proposes where each task
   left at the end of the day goes, `even_out.py` what moves from a full day
-  to a lighter one. Both only propose: the interface does it with the use
-  cases there are.
+  to a lighter one, `fit_in.py` the first free time today for one with none.
+  They only propose: the interface does it with the use cases there are.
 - **The review:** `review.py`, on the report — the last whole week (hourly
   occurrences not counted as tasks done), the one before, the habits (what
   repeats at least weekly; a skip does not break "in a row"), and what is
