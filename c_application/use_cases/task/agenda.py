@@ -99,9 +99,12 @@ class Agenda:
         the one a day typed alone gets."""
         return moment.time() != self.base.prefs.default_due_clock
 
-    def order(self, moment: datetime, late: bool) -> tuple[bool, datetime]:
-        """The order in a day: by time, then those with none."""
-        return late or not self.has_time(moment), moment
+    def order(
+        self, task: Task, moment: datetime, late: bool = False
+    ) -> tuple[bool, datetime, datetime]:
+        """The order in a day: by time, then those with none, as they were
+        added."""
+        return late or not self.has_time(moment), moment, task.created_at
 
 
 async def collect_agenda(
@@ -156,13 +159,13 @@ async def day_output(uow: UnitOfWork, agenda: Agenda, day: AgendaDay) -> AgendaD
     """A day of the agenda, as it is shown."""
     base: Day = agenda.base
     late: set[int] = {id(t) for t in base.overdue}
-    entries: list[tuple[tuple[bool, datetime], TaskOutputDTO]] = [
-        (agenda.order(base.wall(t), id(t) in late), await base.shown(uow, t))
+    entries: list[tuple[tuple[bool, datetime, datetime], TaskOutputDTO]] = [
+        (agenda.order(t, base.wall(t), id(t) in late), await base.shown(uow, t))
         for t in day.tasks
     ]
     entries += [
         (
-            agenda.order(wall, False),
+            agenda.order(t, wall),
             replace(
                 base.output(t),
                 due_date=wall,
