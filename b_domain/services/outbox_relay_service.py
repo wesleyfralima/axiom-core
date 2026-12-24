@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from logging import Logger, getLogger
 from typing import TypeVar
 
-from a_core import DomainEvent
+from a_core import DomainEvent, DomainException
 from b_domain.entities.outbox_event import OutboxEvent
 from b_domain.ports.event_bus import EventBus
 from b_domain.ports.unit_of_work import UowFactoryType
@@ -84,10 +84,13 @@ class OutboxRelayService:
             except Exception as e:
                 # Apply retry logic with exponential backoff
                 self._handle_failure(entry, str(e))
+                # A refusal's words are for the user and may name a task: a
+                # log only has its kind (the entry keeps the words)
+                refused: bool = isinstance(e, DomainException)
                 logger.error(
                     f"Failed to dispatch event {entry.event_name} "
-                    f"with ID {entry.event_id}: {e}",
-                    exc_info=True,
+                    f"with ID {entry.event_id}: {type(e).__name__ if refused else e}",
+                    exc_info=not refused,
                 )
 
         # Persist the updated states (success or failure)
