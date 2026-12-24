@@ -6,6 +6,16 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.54.0] — 2026-12-24
+
+Product Backlog 10: what the web app needs to work with no connection.
+Nothing new is stored nor synced.
+
+### Added
+- `CreateTaskInputDTO.task_id`: the ID the new task will have, made by who
+  asks — a phone with no connection already changes the task before the server
+  knows it. Refused when a task has it.
+
 ## [0.53.0] — 2026-12-24
 
 Product Backlog 10: the web app's "Fit in". Nothing new is stored nor synced.

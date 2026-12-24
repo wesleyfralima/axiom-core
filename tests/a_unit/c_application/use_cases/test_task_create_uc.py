@@ -370,3 +370,25 @@ async def test_a_dependency_must_exist(
                 depends_on={"071d7f23-e94e-43ba-a0d5-4c912a22e9ba"},
             )
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.uc
+async def test_a_task_with_the_id_it_was_given(
+    use_case_context: UseCaseDeps, fake_uow_factory: FakeUowFactory
+) -> None:
+    """Made on a phone with no connection, which already changed it."""
+    async with fake_uow_factory() as uow:
+        user = User.create(username="wesley", email="wesley@test.com")
+        await uow.users.add(user)
+    use_case = CreateTaskUseCase(**use_case_context)
+    known = str(uuid4())
+    dto = CreateTaskInputDTO(user_id=str(user.id), title="Buy bread", task_id=known)
+
+    assert (await use_case.execute(dto)).id == known
+    with pytest.raises(ValidationException, match="with this ID already"):
+        await use_case.execute(dto)
+    with pytest.raises(ValidationException, match="not a valid UUID"):
+        await use_case.execute(
+            CreateTaskInputDTO(user_id=str(user.id), title="Buy tea", task_id="tea")
+        )
