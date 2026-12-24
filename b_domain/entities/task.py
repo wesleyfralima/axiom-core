@@ -665,11 +665,18 @@ class Task(Entity):
         self, now: datetime, new_status: "TaskStatus", allow_same: bool = True
     ) -> None:
         if not self.status.can_transition_to(new_status, allow_same):
-            raise InvalidStateTransition(
-                f"Cannot change task status from {self.status} to {new_status}"
-            )
+            raise InvalidStateTransition(self._refusal_of(new_status))
         self.status = new_status
         self._touch(now)
+
+    def _refusal_of(self, new_status: "TaskStatus") -> str:
+        """Why the task cannot become ``new_status``, for who asked."""
+        now, wanted = (s.replace("_", " ") for s in (self.status, new_status))
+        if now == wanted:
+            return f"The task is already {now}."
+        if self.status.can_transition_to(TaskStatus.REOPENED):
+            return f"The task is {now}: reopen it first."
+        return f"A task that is {now} cannot become {wanted}."
 
     def start(self, now: datetime) -> None:
         """Start working on the task: it is in progress (a timer runs).
