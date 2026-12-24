@@ -6,6 +6,13 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.59.2] — 2026-12-24
+
+### Fixed
+
+- The event relay's log never has the words of a refusal, which may name a
+  task: only its kind (the outbox entry keeps the words).
+
 ## [0.59.1] — 2026-12-24
 
 ### Fixed
