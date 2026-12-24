@@ -15,6 +15,7 @@ from .task.complete import CompleteTaskUseCase
 from .task.create import CreateTaskUseCase
 from .task.delete import DeleteTaskUseCase
 from .task.even_out import EvenOutUseCase
+from .task.fit_in import FitInUseCase
 from .task.get import GetTaskUseCase
 from .task.history import GetTaskHistoryUseCase
 from .task.list import ListTasksUseCase
@@ -43,6 +44,7 @@ __all__ = [
     "DeleteContextUseCase",
     "DeleteTaskUseCase",
     "EvenOutUseCase",
+    "FitInUseCase",
     "GetCurrentUserUseCase",
     "GetTaskHistoryUseCase",
     "GetTaskUseCase",
