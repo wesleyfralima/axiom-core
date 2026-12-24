@@ -2,12 +2,22 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Collection, Iterable
+from typing import Any
 from uuid import UUID
 
 from b_domain.services.sync_merge import MergePlan
 from b_domain.value_objects.identifiers import UserId
-from b_domain.value_objects.sync import FieldKey, Hlc, SyncOperation, SyncState
+from b_domain.value_objects.sync import (
+    FieldKey,
+    Hlc,
+    SyncEntity,
+    SyncOperation,
+    SyncState,
+)
 from b_domain.value_objects.sync_status import SyncStatus
+
+type Row = tuple[UUID, dict[str, Any]]
+"""A row as data: its ID and its fields as JSON."""
 
 
 class SyncStore(ABC):
@@ -74,6 +84,12 @@ class SyncStore(ABC):
         Returns:
             Hlc: The clock after the last operation.
         """
+
+    @abstractmethod
+    async def everything(self, user_id: UserId) -> dict[SyncEntity, list[Row]]:
+        """All the user has, as data: each kind of row with its rows, in the
+        order they were made, each with its ID and its fields as JSON — what
+        another device would get of it."""
 
     @abstractmethod
     async def adopt_account(self, local: UserId, account: UserId) -> None:

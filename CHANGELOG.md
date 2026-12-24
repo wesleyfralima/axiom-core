@@ -6,6 +6,17 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.58.0] — 2026-12-24
+
+Product Backlog 10, the user's rights. Nothing new is stored nor synced.
+
+### Added
+- `ExportUseCase`: everything a user has, as plain data to take away — the
+  account and its preferences, contexts, days, tasks (the deleted ones too),
+  timers, history and views. The rows are the ones that sync
+  (`SyncStore.everything`), so a field added later is there without anybody
+  having to remember it; beside the IDs go the names a person reads.
+
 ## [0.57.0] — 2026-12-24
 
 ### Fixed
