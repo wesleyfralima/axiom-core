@@ -6,6 +6,17 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.60.0] — 2026-12-24
+
+Product Backlog 10.
+
+### Added
+
+- `ChangePasswordUseCase`: the account's password changed from a browser
+  logged in to it, with the one it has typed again (guesses limited as at the
+  login). Every other browser is logged out; the devices that sync go on.
+  `SyncServerStore.change_password`.
+
 ## [0.59.2] — 2026-12-24
 
 ### Fixed

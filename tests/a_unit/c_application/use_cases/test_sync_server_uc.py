@@ -116,6 +116,16 @@ class MemoryServerStore(SyncServerStore):
     async def account(self, account_id: UUID) -> SyncAccount | None:
         return self.accounts.get(account_id)
 
+    async def change_password(
+        self, account_id: UUID, password_hash: str, keep: UUID, now: datetime
+    ) -> None:
+        self.accounts[account_id] = replace(
+            self.accounts[account_id], password_hash=password_hash
+        )
+        for d in await self.devices(account_id):
+            if d.web and d.device_id != keep and d.revoked_at is None:
+                await self.revoke_device(d.device_id, now)
+
     async def delete_account(self, account_id: UUID) -> None:
         del self.accounts[account_id]
         self.by_id = {k: d for k, d in self.by_id.items() if d.account_id != account_id}

@@ -14,6 +14,7 @@ from .invite import CreateInviteUseCase
 from .pull import ServePullUseCase
 from .push import AcceptPushUseCase
 from .web_session import (
+    ChangePasswordUseCase,
     DeleteAccountUseCase,
     LogInUseCase,
     LogOutUseCase,
@@ -25,6 +26,7 @@ __all__ = [
     "MAX_BATCH",
     "MAX_CLOCK_AHEAD",
     "AcceptPushUseCase",
+    "ChangePasswordUseCase",
     "CreateInviteUseCase",
     "CreateSyncAccountUseCase",
     "DeleteAccountUseCase",

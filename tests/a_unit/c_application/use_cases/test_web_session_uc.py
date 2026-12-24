@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+from a_core import ValidationException
 from b_domain.exceptions.sync import (
     DeviceNotAllowedError,
     SessionEndedError,
@@ -13,6 +14,7 @@ from b_domain.exceptions.sync import (
 )
 from b_domain.value_objects.sync_server import WEB_SESSION, secret_hash
 from c_application.dtos.sync_server_dtos import (
+    ChangePasswordInputDTO,
     DeleteAccountInputDTO,
     LoggedInOutputDTO,
     LogInInputDTO,
@@ -21,6 +23,7 @@ from c_application.dtos.sync_server_dtos import (
     ServerTokenInputDTO,
 )
 from c_application.use_cases.sync_server import (
+    ChangePasswordUseCase,
     DeleteAccountUseCase,
     ListServerDevicesUseCase,
     LogInUseCase,
@@ -259,6 +262,59 @@ async def test_with_no_address_only_the_username_counts(server: Server) -> None:
         await _log_in(server, address=None)
     # What was typed is not kept
     assert "wesley" not in repr(server.store.attempts)
+
+
+# ------------------------------------------------------- another password
+
+
+async def _change(
+    server: Server, token: str, password: str = PASSWORD, new: str = "another secret"
+) -> None:
+    await ChangePasswordUseCase(server.store, server.clock, FakeHasher()).execute(
+        ChangePasswordInputDTO(
+            token=token, password=password, new_password=new, address="10.0.0.1"
+        )
+    )
+
+
+async def test_another_password_logs_the_other_browsers_out(server: Server) -> None:
+    logged = await _log_in(server)
+    stranger = await _log_in(server, name="Chrome on Windows")
+    device, mint = await server.device()
+    await server.account(await server.invite(), "bia")
+    hers = await _log_in(server, "bia")
+
+    await _change(server, logged.token)
+
+    assert await _whose(server, logged.token) == logged.account_id
+    with pytest.raises(DeviceNotAllowedError):
+        await _whose(server, stranger.token)
+    await server.push(mint, _ops(device, 1))
+    assert await _whose(server, hers.token) == hers.account_id
+    with pytest.raises(WrongCredentialsError):
+        await _log_in(server)
+    assert (await _log_in(server, password="another secret")).username == "wesley"
+
+
+async def test_another_password_needs_the_one_it_has(server: Server) -> None:
+    logged = await _log_in(server)
+    _, mint = await server.device()
+
+    with pytest.raises(DeviceNotAllowedError):
+        await _change(server, mint)
+    # Not a guess: the password was not looked at
+    with pytest.raises(ValidationException, match="at least 8"):
+        await _change(server, logged.token, "a guess", new="short")
+    with pytest.raises(ValidationException, match="already has"):
+        await _change(server, logged.token, new=PASSWORD)
+    for _ in range(SAME_BOTH):
+        with pytest.raises(WrongCredentialsError):
+            await _change(server, logged.token, "a guess")
+    with pytest.raises(TooManyAttemptsError):
+        await _change(server, logged.token)
+    assert PASSWORD not in repr(
+        ChangePasswordInputDTO(token="t", password=PASSWORD, new_password=PASSWORD)
+    )
 
 
 # ----------------------------------------------------- deleting the account

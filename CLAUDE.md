@@ -411,7 +411,8 @@ there too.
   ID it is given, what is paused, when a context was created
   (0.52.0–0.56.0, the same backlog); saved views follow a context's new name
   (0.57.0); everything a user has, as plain data (`ExportUseCase`, 0.58.0),
-  and an account deleted for good (`DeleteAccountUseCase`, 0.59.0).
+  and an account deleted for good (`DeleteAccountUseCase`, 0.59.0); its
+  password changed (0.60.0).
   Backlog 01 only lacks the rest of Part 5 (showcase).
 - 1089 tests passing; **`make check` green**: mypy at zero (packages and
   tests), ruff with `B`/`RUF`, coverage 89.4% over an 88.5% floor.

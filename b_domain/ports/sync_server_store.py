@@ -47,6 +47,13 @@ class SyncServerStore(ABC):
         """The account with this ID."""
 
     @abstractmethod
+    async def change_password(
+        self, account_id: UUID, password_hash: str, keep: UUID, now: datetime
+    ) -> None:
+        """Keep the account's new password and, all together, log out every
+        browser of it but ``keep``. The devices that sync go on."""
+
+    @abstractmethod
     async def delete_account(self, account_id: UUID) -> None:
         """Delete an account for good, all together: its log, its devices
         and itself (with the key its texts are sealed with). Its invite
