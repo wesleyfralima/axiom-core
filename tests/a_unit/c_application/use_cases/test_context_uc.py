@@ -69,6 +69,7 @@ async def test_create_returns_the_context(
     )
 
     assert (created.name, created.icon, created.is_active) == ("Work", "💼", False)
+    assert created.created_at == fake_clock.now()
     stored = fake_uow_factory().contexts.contexts[created.id]
     assert stored.user_id == user.id
     assert stored.created_at == fake_clock.now()

@@ -30,4 +30,5 @@ class ContextMapper:
             icon=context.icon,
             description=context.description,
             is_active=context.id == active_context_id,
+            created_at=context.created_at,
         )
