@@ -6,6 +6,14 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.56.0] — 2026-12-24
+
+Product Backlog 10: the web app's contexts. Nothing new is stored nor synced.
+
+### Added
+- `ContextOutputDTO.created_at`: an order of the contexts that a new one, or
+  a new name, does not change (the web app gives their colors by it).
+
 ## [0.55.0] — 2026-12-24
 
 Product Backlog 10: what the web app's wide Today screen says beside the day.

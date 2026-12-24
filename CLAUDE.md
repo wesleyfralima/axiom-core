@@ -407,9 +407,11 @@ there too.
   Part 3); a transport that keeps its connection, events relayed with no
   unit of work open (0.49.0, Part 4); the days ahead, the plan for what is
   left at the end of the day and a week evened out (0.51.0, product
-  Backlog 10).
+  Backlog 10); the review of a week, where a task fits, a new task with the
+  ID it is given, what is paused, when a context was created
+  (0.52.0–0.56.0, the same backlog).
   Backlog 01 only lacks the rest of Part 5 (showcase).
-- 1076 tests passing; **`make check` green**: mypy at zero (packages and
-  tests), ruff with `B`/`RUF`, coverage 88.7% over an 88.5% floor.
+- 1084 tests passing; **`make check` green**: mypy at zero (packages and
+  tests), ruff with `B`/`RUF`, coverage 89.4% over an 88.5% floor.
 - CI (`.github/workflows/ci.yml`) runs `make check` on `master` and on PRs;
   the repository is on GitHub since 2026-09-26.
