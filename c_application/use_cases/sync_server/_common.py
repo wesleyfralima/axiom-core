@@ -68,6 +68,19 @@ class SyncServerUseCase[TRequest, TResponse](ABC):
             raise DeviceNotAllowedError()
         return device
 
+    async def _browser(self, token: str) -> SyncDevice:
+        """The browser a token belongs to: one logged in, not a device.
+
+        Raises:
+            DeviceNotAllowedError: If the token is unknown, revoked or a
+                syncing device's.
+            SessionEndedError: If it was not used for too long.
+        """
+        session: SyncDevice = await self._caller(token)
+        if not session.web:
+            raise DeviceNotAllowedError()
+        return session
+
     async def _same_version(self, device: SyncDevice, app_version: str | None) -> None:
         """Note the version a device runs, and refuse it when another device
         of its account runs a newer series (every device runs the same

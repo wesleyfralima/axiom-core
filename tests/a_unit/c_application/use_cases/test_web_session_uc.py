@@ -13,6 +13,7 @@ from b_domain.exceptions.sync import (
 )
 from b_domain.value_objects.sync_server import WEB_SESSION, secret_hash
 from c_application.dtos.sync_server_dtos import (
+    DeleteAccountInputDTO,
     LoggedInOutputDTO,
     LogInInputDTO,
     RegisterSyncDeviceInputDTO,
@@ -20,6 +21,7 @@ from c_application.dtos.sync_server_dtos import (
     ServerTokenInputDTO,
 )
 from c_application.use_cases.sync_server import (
+    DeleteAccountUseCase,
     ListServerDevicesUseCase,
     LogInUseCase,
     LogOutUseCase,
@@ -257,3 +259,52 @@ async def test_with_no_address_only_the_username_counts(server: Server) -> None:
         await _log_in(server, address=None)
     # What was typed is not kept
     assert "wesley" not in repr(server.store.attempts)
+
+
+# ----------------------------------------------------- deleting the account
+
+
+async def _delete(
+    server: Server, token: str, password: str = PASSWORD, address: str = "10.0.0.1"
+) -> None:
+    await DeleteAccountUseCase(server.store, server.clock, FakeHasher()).execute(
+        DeleteAccountInputDTO(token=token, password=password, address=address)
+    )
+
+
+async def test_deleting_the_account_leaves_nothing_of_it(server: Server) -> None:
+    logged = await _log_in(server)
+    device, mint = await server.device()
+    await server.push(mint, _ops(device, 2))
+    await server.account(await server.invite(), "bia")
+    hers = await _log_in(server, "bia")
+    device, phone = await server.device("phone", username="bia")
+    await server.push(phone, _ops(device, 3))
+
+    await _delete(server, logged.token)
+
+    for token in (logged.token, mint):
+        with pytest.raises(DeviceNotAllowedError):
+            await _whose(server, token)
+    with pytest.raises(WrongCredentialsError):
+        await _log_in(server)
+    # And nothing of anybody else's
+    assert [a.username for a in server.store.accounts.values()] == ["bia"]
+    assert await _whose(server, hers.token) == hers.account_id
+    assert len(server.store.log) == 3
+
+
+async def test_deleting_needs_the_password_and_a_browser(server: Server) -> None:
+    logged = await _log_in(server)
+    _, mint = await server.device()
+
+    with pytest.raises(DeviceNotAllowedError):
+        await _delete(server, mint)
+    for _ in range(SAME_BOTH):
+        with pytest.raises(WrongCredentialsError):
+            await _delete(server, logged.token, "a guess")
+    # Guessing is limited here as it is at the login
+    with pytest.raises(TooManyAttemptsError):
+        await _delete(server, logged.token)
+
+    assert await _whose(server, logged.token) == logged.account_id

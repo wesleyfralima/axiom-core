@@ -47,6 +47,12 @@ class SyncServerStore(ABC):
         """The account with this ID."""
 
     @abstractmethod
+    async def delete_account(self, account_id: UUID) -> None:
+        """Delete an account for good, all together: its log, its devices
+        and itself (with the key its texts are sealed with). Its invite
+        stays used, by nobody."""
+
+    @abstractmethod
     async def add_login_attempt(
         self, attempt: LoginAttempt, forget_before: datetime
     ) -> None:
