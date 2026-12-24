@@ -25,7 +25,12 @@ from c_application.use_cases.sync._behind import sync_behind
 from c_application.use_cases.sync._unsettled import find_unsettled
 from c_application.use_cases.task.capacity import day_load, with_parts
 from c_application.use_cases.task.radar import RadarDTO, radar_of
-from c_application.use_cases.task.timer import RunningTimerDTO, running_timer
+from c_application.use_cases.task.timer import (
+    PausedTimerDTO,
+    RunningTimerDTO,
+    paused_timer,
+    running_timer,
+)
 from c_application.utils import find_context
 from c_application.utils.date_input import local_today
 from c_application.utils.prefs import prefs_of
@@ -68,6 +73,10 @@ class TodayOutputDTO(DTO):
     warn_full: bool = True
     # The timer that runs, if any (``forgotten``: past its day's end)
     timer: RunningTimerDTO | None = None
+    # With none running: the day's open task whose timer stopped last today
+    paused: PausedTimerDTO | None = None
+    # How many open tasks have no date (subtasks left to their parents)
+    undated_count: int = 0
     # What the devices left for the user to look at, in any context
     unsettled: list[UnsettledDTO] = field(default_factory=list)
     # The day may miss what other devices did: the last sync failed or is old
@@ -237,6 +246,9 @@ class TodayUseCase(UseCase[TodayRequest, TodayOutputDTO]):
                 day.today,
                 day.zone,
             )
+            timer: RunningTimerDTO | None = await running_timer(
+                uow, user_id, self.clock.now()
+            )
             return TodayOutputDTO(
                 load=await day_load(
                     uow, user_id, day.prefs, day.today, self.clock.now()
@@ -252,10 +264,33 @@ class TodayUseCase(UseCase[TodayRequest, TodayOutputDTO]):
                     for t in day.later[: max(request.next_count, 0)]
                 ],
                 context=day.context_output(),
-                timer=await running_timer(uow, user_id, self.clock.now()),
+                timer=timer,
+                paused=(
+                    await paused_timer(
+                        uow,
+                        day.overdue + day.due_today,
+                        user_id,
+                        datetime.combine(day.today, time(), tzinfo=day.zone),
+                        self.clock.now(),
+                    )
+                    if timer is None
+                    else None
+                ),
+                undated_count=await uow.tasks.count(undated(user_id)),
                 unsettled=await find_unsettled(uow, user_id, self.clock.now()),
                 sync_behind=await sync_behind(uow, user_id, self.clock.now()),
             )
+
+
+def undated(user_id: UserId) -> TaskFilter:
+    """The open tasks that wait for a day; a subtask waits with its parent."""
+    return TaskFilter(
+        user_id=user_id,
+        exclude_statuses=TaskStatus.closed(),
+        has_due_date=False,
+        only_roots=True,
+        limit=10_000,
+    )
 
 
 def _due_with_parent(task: Task, parents: dict[TaskId, Task]) -> bool:

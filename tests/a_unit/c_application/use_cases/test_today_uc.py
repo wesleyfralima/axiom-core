@@ -4,7 +4,7 @@ The fake clock is moved to Thursday 2026-03-05, 07:00 by hand; the user is
 in UTC unless a test says otherwise.
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -28,9 +28,12 @@ from c_application.use_cases import (
     CompleteTaskUseCase,
     CreateContextUseCase,
     CreateTaskUseCase,
+    PauseTaskUseCase,
+    StartTaskUseCase,
     TodayUseCase,
 )
 from c_application.use_cases.context.create import CreateContextInputDTO
+from c_application.use_cases.task.timer import TimerRequest
 from c_application.use_cases.task.today import TodayOutputDTO, TodayRequest
 from tests.conftest import FakeClock, FakeUowFactory, UseCaseDeps
 
@@ -248,3 +251,57 @@ async def test_today_is_where_the_user_is(
     assert day.day == date(2026, 3, 5)
     assert _titles(day.today) == ["Tonight"]
     assert _titles(day.next) == ["Tomorrow"]
+
+
+async def test_how_many_wait_for_a_day(
+    use_case_context: UseCaseDeps, user: User
+) -> None:
+    """With no date and open; a subtask waits with its parent."""
+    book = await _create(use_case_context, user, "Read about CRDTs")
+    await _create(use_case_context, user, "Gift", due_date="tomorrow")
+    await AddSubtasksUseCase(**use_case_context).execute(
+        AddSubtasksInputDTO(
+            user_id=str(user.id), parent_id=book.id[:8], titles=["Find a paper"]
+        )
+    )
+
+    assert (await _today(use_case_context, user)).undated_count == 1
+
+
+async def test_the_task_paused_last_today(
+    use_case_context: UseCaseDeps, user: User, fake_clock: FakeClock
+) -> None:
+    """None while a timer runs; its whole time so far; and never one that is
+    done, or that was only tried (a discarded session)."""
+    now = fake_clock.now()
+    report = await _create(use_case_context, user, "Report", due_date="today 18:00")
+    gym = await _create(use_case_context, user, "Gym", due_date="today 19:00")
+
+    async def timer(
+        uc: type[StartTaskUseCase | PauseTaskUseCase],
+        task: TaskOutputDTO,
+        minutes: int,
+        discard: bool = False,
+    ) -> None:
+        fake_clock.set_time(now + timedelta(minutes=minutes))
+        await uc(**use_case_context).execute(
+            TimerRequest(task_id_prefix=task.id, user_id=str(user.id), discard=discard)
+        )
+
+    assert (await _today(use_case_context, user)).paused is None
+    await timer(StartTaskUseCase, report, 0)
+    assert (await _today(use_case_context, user)).paused is None
+    await timer(PauseTaskUseCase, report, 20)
+    await timer(StartTaskUseCase, report, 30)
+    await timer(PauseTaskUseCase, report, 40)
+    await timer(StartTaskUseCase, gym, 41)
+    await timer(PauseTaskUseCase, gym, 45, discard=True)
+
+    paused = (await _today(use_case_context, user)).paused
+
+    assert paused is not None
+    assert (paused.task_id, paused.minutes) == (report.id, 30)
+    assert paused.since == now + timedelta(minutes=40)
+
+    await _done(use_case_context, user, report)
+    assert (await _today(use_case_context, user)).paused is None

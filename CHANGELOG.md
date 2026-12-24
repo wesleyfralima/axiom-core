@@ -6,6 +6,17 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.55.0] — 2026-12-24
+
+Product Backlog 10: what the web app's wide Today screen says beside the day.
+Nothing new is stored nor synced.
+
+### Added
+- `TodayOutputDTO.paused`: with no timer running, the day's open task whose
+  timer was the last to stop today, with its time so far. A discarded session
+  is not a pause.
+- `TodayOutputDTO.undated_count`: how many open tasks have no date.
+
 ## [0.54.0] — 2026-12-24
 
 Product Backlog 10: what the web app needs to work with no connection.
