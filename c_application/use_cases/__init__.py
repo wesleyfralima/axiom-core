@@ -8,14 +8,17 @@ from .context import (
     UpdateContextUseCase,
 )
 from .task.add_subtasks import AddSubtasksUseCase
+from .task.agenda import AgendaUseCase
 from .task.archive import ArchiveTaskUseCase
 from .task.cancel import CancelTaskUseCase
 from .task.complete import CompleteTaskUseCase
 from .task.create import CreateTaskUseCase
 from .task.delete import DeleteTaskUseCase
+from .task.even_out import EvenOutUseCase
 from .task.get import GetTaskUseCase
 from .task.history import GetTaskHistoryUseCase
 from .task.list import ListTasksUseCase
+from .task.plan_rest import PlanRestUseCase
 from .task.reopen import ReopenTaskUseCase
 from .task.report import ReportUseCase
 from .task.restore import RestoreTaskUseCase
@@ -30,6 +33,7 @@ from .user.update_prefs import UpdateUserPreferencesUseCase
 
 __all__ = [
     "AddSubtasksUseCase",
+    "AgendaUseCase",
     "ArchiveTaskUseCase",
     "CancelTaskUseCase",
     "CompleteTaskUseCase",
@@ -37,6 +41,7 @@ __all__ = [
     "CreateTaskUseCase",
     "DeleteContextUseCase",
     "DeleteTaskUseCase",
+    "EvenOutUseCase",
     "GetCurrentUserUseCase",
     "GetTaskHistoryUseCase",
     "GetTaskUseCase",
@@ -44,6 +49,7 @@ __all__ = [
     "ListTasksUseCase",
     "LoginUseCase",
     "PauseTaskUseCase",
+    "PlanRestUseCase",
     "RegisterUserUseCase",
     "ReopenTaskUseCase",
     "ReportUseCase",

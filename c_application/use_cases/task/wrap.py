@@ -113,7 +113,7 @@ class WrapUseCase(UseCase[WrapRequest, WrapOutputDTO]):
             left: list[WrapItemDTO] = [
                 WrapItemDTO(
                     task=await day.shown(uow, t),
-                    actions=_actions(
+                    actions=actions_of(
                         t,
                         day,
                         t.id in flagged,
@@ -146,7 +146,7 @@ class WrapUseCase(UseCase[WrapRequest, WrapOutputDTO]):
             )
 
 
-def _actions(
+def actions_of(
     task: Task, day: Day, flagged: bool = False, timing: bool = False
 ) -> list[WrapAction]:
     """What fits a task left: a recurring one is skipped, not cancelled, and
@@ -155,7 +155,7 @@ def _actions(
     radar flags can be split into subtasks (not a subtask: one level); one
     whose timer runs (``timing``) can have it paused or discarded."""
     actions: list[WrapAction] = []
-    if _fits_tomorrow(task, day):
+    if fits_on(task, day, day.today + timedelta(days=1)):
         actions += [WrapAction.TOMORROW, WrapAction.BUSINESS_DAY]
     actions.append(WrapAction.DATE)
     repeats: bool = task.recurrence is not None and task.parent_id is None
@@ -172,19 +172,18 @@ def _actions(
     return actions
 
 
-def _fits_tomorrow(task: Task, day: Day) -> bool:
-    """Whether the next day, at its time, is a place the snooze takes it to:
-    not onto a recurring one's next occurrence, not past a subtask's parent."""
-    tomorrow: date = day.today + timedelta(days=1)
-    target: datetime = datetime.combine(tomorrow, day.wall(task).time())
+def fits_on(task: Task, day: Day, target: date) -> bool:
+    """Whether ``target``, at the task's time, is a place the snooze takes it
+    to: not onto a recurring one's next occurrence, not past a subtask's
+    parent."""
     if task.recurrence is not None and task.parent_id is None:
         if not task.recurrence.catch_up:
             return True  # the next one waits for this one
         upcoming: Task | None = task.create_next_occurrence(day.now)
         if upcoming is not None and upcoming.due_date is not None:
-            return day.wall(upcoming).date() > tomorrow
+            return day.wall(upcoming).date() > target
         return True
     parent: Task | None = day.parents.get(task.parent_id) if task.parent_id else None
     if parent is not None and parent.due_date is not None:
-        return target <= day.wall(parent)
+        return datetime.combine(target, day.wall(task).time()) <= day.wall(parent)
     return True

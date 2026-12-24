@@ -141,6 +141,23 @@ async def day_load(
 ) -> DayLoadDTO:
     """How full ``day`` is (today: the late tasks count too): each task's
     own part, a subtask's on its own day."""
+    planned: dict[date, int] = await planned_by_day(uow, user_id, prefs, [day], now)
+    return DayLoadDTO(
+        day=day,
+        planned_minutes=planned[day],
+        available_minutes=available_minutes(prefs, day, now),
+        is_today=day == local_today(now, prefs.timezone),
+    )
+
+
+async def planned_by_day(
+    uow: UnitOfWork,
+    user_id: UserId,
+    prefs: UserPrefs,
+    days: Iterable[date],
+    now: datetime,
+) -> dict[date, int]:
+    """What the open tasks take of each of ``days`` (see ``day_load``)."""
     zone: ZoneInfo = _zone(prefs.timezone)
     today: date = local_today(now, prefs.timezone)
     tasks: list[Task] = await uow.tasks.list(
@@ -151,20 +168,15 @@ async def day_load(
             limit=10_000,
         )
     )
-    planned: int = 0
+    planned: dict[date, int] = dict.fromkeys(days, 0)
     for task in tasks:
         if not counts(task):
             continue
         assert task.due_date is not None
-        on: date = _wall(task.due_date, zone).date()
-        if on == day or (day == today and on < today):
-            planned += await own_minutes(uow, task)
-    return DayLoadDTO(
-        day=day,
-        planned_minutes=planned,
-        available_minutes=available_minutes(prefs, day, now),
-        is_today=day == today,
-    )
+        on: date = max(_wall(task.due_date, zone).date(), today)
+        if on in planned:
+            planned[on] += await own_minutes(uow, task)
+    return planned
 
 
 async def full_day_of(

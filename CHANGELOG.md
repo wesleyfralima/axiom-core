@@ -6,6 +6,27 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.51.0] — 2026-12-24
+
+Product Backlog 10: what the web app's Close and Week screens decide.
+Nothing new is stored nor synced.
+
+### Added
+- `AgendaUseCase`: the days ahead, from today — each one's tasks, the
+  occurrences to come, its load against its time and the days off by name —
+  and the open tasks with no date.
+- `PlanRestUseCase`: where each task left at the end of the day goes,
+  proposed — the next working day, at a time that is free there; what was
+  put off again and again, first thing; another day when that one is full.
+- `EvenOutUseCase`: what would move from the full days of a week to the
+  lighter ones.
+
+- The report's days say how many were done late (`DayDTO.late`).
+
+### Changed
+- `wrap`'s `actions_of` and `fits_on` are public; `planned_by_day` is
+  `day_load` for several days at once.
+
 ## [0.50.0] — 2026-12-23
 
 Product Backlog 10, Part 2: the web app's way in (axiom-enterprise 0.39.0,

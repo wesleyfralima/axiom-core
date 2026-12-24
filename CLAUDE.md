@@ -164,6 +164,12 @@ simulator: `python -m d_fake_infra`).
   (`own_part`, `with_parts` for `today`/`wrap`). `full_day_of` after a change (its
   own transaction, so it reads what was saved), on the days the task and
   `also` are on; off with `full_day_warnings`.
+- **The days ahead:** `c_application/use_cases/task/agenda.py` — from today
+  on, each day's tasks, the occurrences to come (projected, counted in its
+  load) and its days off by name; `plan_rest.py` proposes where each task
+  left at the end of the day goes, `even_out.py` what moves from a full day
+  to a lighter one. Both only propose: the interface does it with the use
+  cases there are.
 - **Recurrence edit:** `UpdateTaskUseCase._repeat_by` — the due date stays,
   the rule starts at it (`build_recurrence`, shared with create), the next
   occurrences follow it. `count` = occurrences left, this one included.
@@ -343,7 +349,7 @@ it stays in `todo/` (`[x]` items included). `done/` is not edited
 retroactively. If a piece of work closes an item in another file, close it
 there too.
 
-## Current state (2026-10-18)
+## Current state (2026-12-24)
 
 - Version `0.45.0`: WIP consolidated (Backlog 01, Part 1), `make check` green
   and CI (Part 2), survey bugs (Part 3), contexts (Part 4), license (Part 5,
@@ -395,9 +401,11 @@ there too.
   (0.46.0, product Backlog 07, Part 1); what they left unsettled, told
   (0.47.0, Part 2); edits handed on, a failed or old sync told (0.48.0,
   Part 3); a transport that keeps its connection, events relayed with no
-  unit of work open (0.49.0, Part 4).
+  unit of work open (0.49.0, Part 4); the days ahead, the plan for what is
+  left at the end of the day and a week evened out (0.51.0, product
+  Backlog 10).
   Backlog 01 only lacks the rest of Part 5 (showcase).
-- 1066 tests passing; **`make check` green**: mypy at zero (packages and
+- 1076 tests passing; **`make check` green**: mypy at zero (packages and
   tests), ruff with `B`/`RUF`, coverage 88.7% over an 88.5% floor.
 - CI (`.github/workflows/ci.yml`) runs `make check` on `master` and on PRs;
   the repository is on GitHub since 2026-09-26.
