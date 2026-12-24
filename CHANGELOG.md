@@ -6,6 +6,15 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.59.0] — 2026-12-24
+
+Product Backlog 10, the user's rights.
+
+### Added
+- `DeleteAccountUseCase`: the account deleted for good from a browser logged
+  in to it, with its password typed again (guesses limited as at the login).
+  `SyncServerStore.delete_account`.
+
 ## [0.58.0] — 2026-12-24
 
 Product Backlog 10, the user's rights. Nothing new is stored nor synced.

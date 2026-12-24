@@ -14,6 +14,7 @@ from .invite import CreateInviteUseCase
 from .pull import ServePullUseCase
 from .push import AcceptPushUseCase
 from .web_session import (
+    DeleteAccountUseCase,
     LogInUseCase,
     LogOutUseCase,
     WebAccountUseCase,
@@ -26,6 +27,7 @@ __all__ = [
     "AcceptPushUseCase",
     "CreateInviteUseCase",
     "CreateSyncAccountUseCase",
+    "DeleteAccountUseCase",
     "ListServerDevicesUseCase",
     "LogInUseCase",
     "LogOutUseCase",

@@ -116,6 +116,11 @@ class MemoryServerStore(SyncServerStore):
     async def account(self, account_id: UUID) -> SyncAccount | None:
         return self.accounts.get(account_id)
 
+    async def delete_account(self, account_id: UUID) -> None:
+        del self.accounts[account_id]
+        self.by_id = {k: d for k, d in self.by_id.items() if d.account_id != account_id}
+        self.log = [(owner, op) for owner, op in self.log if owner != account_id]
+
     async def add_login_attempt(
         self, attempt: LoginAttempt, forget_before: datetime
     ) -> None:

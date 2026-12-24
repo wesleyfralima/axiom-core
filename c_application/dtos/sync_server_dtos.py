@@ -181,6 +181,22 @@ class WebSessionOutputDTO(DTO):
 
 
 @dataclass(frozen=True, kw_only=True)
+class DeleteAccountInputDTO(DTO):
+    """Request to delete the account of the browser that asks.
+
+    Attributes:
+        token (str): The browser's.
+        password (str): The account's, typed again: whoever finds a phone
+            unlocked does not know it.
+        address (str | None): Where the request comes from.
+    """
+
+    token: str = field(repr=False)
+    password: str = field(repr=False)
+    address: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class WebAccountOutputDTO(DTO):
     """The account as its owner sees it in the web app.
 

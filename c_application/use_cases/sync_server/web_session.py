@@ -7,7 +7,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from b_domain.exceptions.sync import DeviceNotAllowedError
 from b_domain.ports.sync_server_store import SyncServerStore
 from b_domain.value_objects.sync_server import (
     SyncAccount,
@@ -16,6 +15,7 @@ from b_domain.value_objects.sync_server import (
     secret_hash,
 )
 from c_application.dtos.sync_server_dtos import (
+    DeleteAccountInputDTO,
     LoggedInOutputDTO,
     LogInInputDTO,
     ServerTokenInputDTO,
@@ -41,9 +41,7 @@ class _WebSessionUseCase[TRequest, TResponse](SyncServerUseCase[TRequest, TRespo
                 syncing device's.
             SessionEndedError: If it was not used for too long.
         """
-        session: SyncDevice = await self._caller(token)
-        if not session.web:
-            raise DeviceNotAllowedError()
+        session: SyncDevice = await self._browser(token)
         now: datetime = self.clock.now()
         if now - (session.last_seen_at or session.joined_at) >= SEEN_EVERY:
             await self.store.seen(session.device_id, now)
@@ -118,6 +116,29 @@ class WebAccountUseCase(_WebSessionUseCase[ServerTokenInputDTO, WebAccountOutput
             session_id=str(session.device_id),
             devices=[d for d in devices if not d.revoked],
         )
+
+
+class DeleteAccountUseCase(PasswordUseCase[DeleteAccountInputDTO, None]):
+    """Delete the account for good, with its password typed again.
+
+    The server forgets it whole. The devices that synced keep their own
+    tasks, and are refused from then on.
+    """
+
+    async def execute(self, request: DeleteAccountInputDTO) -> None:
+        """Delete it.
+
+        Raises:
+            DeviceNotAllowedError: If the browser is not logged in.
+            SessionEndedError: If it was not used for too long.
+            WrongCredentialsError: If that is not the password.
+            TooManyAttemptsError: After too many wrong ones.
+        """
+        session: SyncDevice = await self._browser(request.token)
+        account: SyncAccount | None = await self.store.account(session.account_id)
+        assert account is not None  # its sessions go with it
+        await self._check_password(account.username, request.password, request.address)
+        await self.store.delete_account(account.account_id)
 
 
 class LogOutUseCase(SyncServerUseCase[ServerTokenInputDTO, None]):
