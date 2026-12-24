@@ -6,6 +6,13 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.59.1] — 2026-12-24
+
+### Fixed
+
+- A refused change of status says what to do ("The task is cancelled: reopen
+  it first.") instead of naming two states.
+
 ## [0.59.0] — 2026-12-24
 
 Product Backlog 10, the user's rights.

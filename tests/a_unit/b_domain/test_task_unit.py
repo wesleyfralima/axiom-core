@@ -369,3 +369,30 @@ def test_output_dto_says_when_the_task_is_blocked() -> None:
 
     assert TaskMapper.to_output(blocked, now).is_blocked is True
     assert TaskMapper.to_output(blocker, now).is_blocked is False
+
+
+@pytest.mark.parametrize(
+    ("status", "wanted", "why"),
+    [
+        (TaskStatus.DONE, TaskStatus.DONE, "The task is already done."),
+        (
+            TaskStatus.CANCELLED,
+            TaskStatus.DONE,
+            "The task is cancelled: reopen it first.",
+        ),
+        (
+            TaskStatus.ARCHIVED,
+            TaskStatus.IN_PROGRESS,
+            "A task that is archived cannot become in progress.",
+        ),
+    ],
+)
+def test_a_refused_change_says_why(
+    task: Task, status: TaskStatus, wanted: TaskStatus, why: str
+) -> None:
+    task.status = status
+
+    with pytest.raises(InvalidStateTransition) as refused:
+        task.change_status(datetime.now(UTC), wanted, allow_same=False)
+
+    assert refused.value.message == why

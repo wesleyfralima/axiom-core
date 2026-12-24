@@ -211,9 +211,7 @@ async def test_complete_task_fails_if_already_done(
             task_id_prefix=str(task.id)[:8], user_id=str(user.id)
         )
 
-        with pytest.raises(
-            DomainException, match="Cannot change task status from done to done"
-        ):
+        with pytest.raises(DomainException, match="The task is already done"):
             await use_case.execute(request)
 
 
