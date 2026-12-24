@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from uuid import uuid4
 
+from a_core.exceptions import ValidationException
 from b_domain.ports.sync_server_store import SyncServerStore
 from b_domain.value_objects.sync_server import (
     SyncAccount,
@@ -15,6 +16,7 @@ from b_domain.value_objects.sync_server import (
     secret_hash,
 )
 from c_application.dtos.sync_server_dtos import (
+    ChangePasswordInputDTO,
     DeleteAccountInputDTO,
     LoggedInOutputDTO,
     LogInInputDTO,
@@ -24,6 +26,7 @@ from c_application.dtos.sync_server_dtos import (
 )
 from c_application.use_cases.sync_server._common import (
     SyncServerUseCase,
+    checked_password,
     device_output,
 )
 from c_application.use_cases.sync_server._password import PasswordUseCase
@@ -115,6 +118,38 @@ class WebAccountUseCase(_WebSessionUseCase[ServerTokenInputDTO, WebAccountOutput
             username=account.username,
             session_id=str(session.device_id),
             devices=[d for d in devices if not d.revoked],
+        )
+
+
+class ChangePasswordUseCase(PasswordUseCase[ChangePasswordInputDTO, None]):
+    """Give the account another password, with the one it has typed again.
+
+    Every other browser is logged out, whoever is in it. The devices that
+    sync have a token of their own, and go on.
+    """
+
+    async def execute(self, request: ChangePasswordInputDTO) -> None:
+        """Change it.
+
+        Raises:
+            DeviceNotAllowedError: If the browser is not logged in.
+            SessionEndedError: If it was not used for too long.
+            ValidationException: If the new one is too short, or the same.
+            WrongCredentialsError: If that is not the password.
+            TooManyAttemptsError: After too many wrong ones.
+        """
+        session: SyncDevice = await self._browser(request.token)
+        account: SyncAccount | None = await self.store.account(session.account_id)
+        assert account is not None  # its sessions go with it
+        new: str = checked_password(request.new_password)
+        await self._check_password(account.username, request.password, request.address)
+        if new == request.password:
+            raise ValidationException("That is the password it already has.")
+        await self.store.change_password(
+            account.account_id,
+            self.hasher.hash(new),
+            keep=session.device_id,
+            now=self.clock.now(),
         )
 
 

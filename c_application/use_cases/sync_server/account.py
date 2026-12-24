@@ -17,9 +17,9 @@ from c_application.dtos.sync_server_dtos import (
     SyncAccountOutputDTO,
 )
 from c_application.use_cases.sync_server._common import (
-    MIN_PASSWORD,
     USERNAME,
     SyncServerUseCase,
+    checked_password,
     parse_uuid,
 )
 
@@ -51,10 +51,7 @@ class CreateSyncAccountUseCase(
             )
         if "@" not in request.email:
             raise ValidationException("That is not an e-mail address.")
-        if len(request.password) < MIN_PASSWORD:
-            raise ValidationException(
-                f"A password has at least {MIN_PASSWORD} characters."
-            )
+        checked_password(request.password)
 
         invite: str = secret_hash(request.invite)
         if not await self.store.invite_is_open(invite):

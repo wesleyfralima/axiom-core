@@ -181,6 +181,24 @@ class WebSessionOutputDTO(DTO):
 
 
 @dataclass(frozen=True, kw_only=True)
+class ChangePasswordInputDTO(DTO):
+    """Request to change the password of the account of the browser that asks.
+
+    Attributes:
+        token (str): The browser's.
+        password (str): The account's, typed again: whoever finds a phone
+            unlocked does not know it.
+        new_password (str): The one it will have.
+        address (str | None): Where the request comes from.
+    """
+
+    token: str = field(repr=False)
+    password: str = field(repr=False)
+    new_password: str = field(repr=False)
+    address: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class DeleteAccountInputDTO(DTO):
     """Request to delete the account of the browser that asks.
 

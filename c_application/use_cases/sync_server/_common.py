@@ -116,6 +116,17 @@ async def newest_version(
     return max(known, default=None)
 
 
+def checked_password(password: str) -> str:
+    """A password an account may have.
+
+    Raises:
+        ValidationException: If it is too short.
+    """
+    if len(password) < MIN_PASSWORD:
+        raise ValidationException(f"A password has at least {MIN_PASSWORD} characters.")
+    return password
+
+
 def parse_uuid(text: str, what: str) -> UUID:
     """A UUID from text.
 
