@@ -111,6 +111,7 @@ async def test_the_week_in_numbers(
     ]
     assert len(report.days) == 7
     assert (report.days[-1].done, report.days[-1].created) == (3, 3)
+    assert sum(d.late for d in report.days) == report.late
     assert report.days[0].done == 0
 
 

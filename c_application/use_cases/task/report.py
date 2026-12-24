@@ -84,6 +84,8 @@ class DayDTO(DTO):
     day: date
     done: int
     created: int
+    # Of those done, how many after their deadline
+    late: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -356,6 +358,7 @@ class ReportUseCase(UseCase[ReportRequest, ReportOutputDTO]):
                     spent_on[entry.task_id], _ = await time_of(uow, entry.task_id, now)
 
         on_time = late = no_due = 0
+        late_by_day: Counter[date] = Counter()
         by_context: Counter[str] = Counter()
         by_priority: Counter[str] = Counter()
         for entry in completions:
@@ -368,6 +371,7 @@ class ReportUseCase(UseCase[ReportRequest, ReportOutputDTO]):
                 on_time += 1
             else:
                 late += 1
+                late_by_day[_aware(entry.occurred_at).astimezone(zone).date()] += 1
             by_context[_context_name(state, contexts)] += 1
             if state.get("priority") is not None:
                 by_priority[Priority(state["priority"]).name.lower()] += 1
@@ -423,7 +427,12 @@ class ReportUseCase(UseCase[ReportRequest, ReportOutputDTO]):
             late=late,
             no_due=no_due,
             days=[
-                DayDTO(day=d, done=done_by_day[d], created=created_by_day[d])
+                DayDTO(
+                    day=d,
+                    done=done_by_day[d],
+                    created=created_by_day[d],
+                    late=late_by_day[d],
+                )
                 for d in _days(first, last)
             ],
             by_context=_counts(by_context),

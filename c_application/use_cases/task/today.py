@@ -116,7 +116,11 @@ class Day:
     def wall(self, task: Task) -> datetime:
         """A task's due date as wall-clock time where the user is."""
         assert task.due_date is not None
-        return _wall_clock(task.due_date.value, self.zone)
+        return self.wall_of(task.due_date.value)
+
+    def wall_of(self, due: datetime) -> datetime:
+        """A due date's value as wall-clock time where the user is."""
+        return _wall_clock(due, self.zone)
 
     def due_with_parent(self, task: Task) -> bool:
         """A subtask due when its parent is: the parent stands for it."""
