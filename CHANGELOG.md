@@ -6,6 +6,20 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.52.0] — 2026-12-24
+
+Product Backlog 10: what the web app's Review screen says. Nothing new is
+stored nor synced.
+
+### Added
+- `ReviewUseCase`: the last whole week, day by day, against the one before;
+  the habits (what repeats at least every week), the best kept first; and
+  what is worth a minute — how much longer than planned the tasks of the last
+  four weeks took, the task put off the most, the next day with too much.
+- In the report, `SeriesReportDTO.in_a_row` (as `streak`, but a skipped one
+  does not break it) and `DayDTO.hourly`, `hourly_late` (of those done, the
+  ones of an hourly series).
+
 ## [0.51.0] — 2026-12-24
 
 Product Backlog 10: what the web app's Close and Week screens decide.

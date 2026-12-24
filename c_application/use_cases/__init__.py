@@ -22,6 +22,7 @@ from .task.plan_rest import PlanRestUseCase
 from .task.reopen import ReopenTaskUseCase
 from .task.report import ReportUseCase
 from .task.restore import RestoreTaskUseCase
+from .task.review import ReviewUseCase
 from .task.snooze import SnoozeTaskUseCase
 from .task.timer import PauseTaskUseCase, StartTaskUseCase
 from .task.today import TodayUseCase
@@ -54,6 +55,7 @@ __all__ = [
     "ReopenTaskUseCase",
     "ReportUseCase",
     "RestoreTaskUseCase",
+    "ReviewUseCase",
     "SnoozeTaskUseCase",
     "StartTaskUseCase",
     "SwitchContextUseCase",

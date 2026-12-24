@@ -86,6 +86,10 @@ class DayDTO(DTO):
     created: int
     # Of those done, how many after their deadline
     late: int = 0
+    # Of those done (and of the late ones), the occurrences of an hourly
+    # series: a glass of water weighs as much as a report
+    hourly: int = 0
+    hourly_late: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -104,6 +108,8 @@ class SeriesReportDTO(DTO):
         streak (int): The current streak: slots done in a row, up to the
             latest one gone by (not limited to the period; today's, still
             pending, does not break it).
+        in_a_row (int): The same, but a skipped slot does not break it (nor
+            counts): only a missed one does.
         rate (float | None): Done ÷ (done + skipped + missed) in the period
             (None when none of them happened).
         timeline (list[str]): One entry per day of the period: "none" (no
@@ -122,6 +128,7 @@ class SeriesReportDTO(DTO):
     streak: int
     rate: float | None
     pending: int = 0
+    in_a_row: int = 0
     timeline: list[str] = field(default_factory=list)
 
 
@@ -357,21 +364,31 @@ class ReportUseCase(UseCase[ReportRequest, ReportOutputDTO]):
                 if entry.task_id not in spent_on:
                     spent_on[entry.task_id], _ = await time_of(uow, entry.task_id, now)
 
+        # The hourly series by what repeats in them now, listed or not
+        within_day: set[TaskId | None] = _hourly_series(in_series)
         on_time = late = no_due = 0
         late_by_day: Counter[date] = Counter()
+        hourly_by_day: Counter[date] = Counter()
+        hourly_late_by_day: Counter[date] = Counter()
         by_context: Counter[str] = Counter()
         by_priority: Counter[str] = Counter()
         for entry in completions:
             state: dict[str, Any] = entry.previous or _state_of(
                 tasks.get(entry.task_id)
             )
+            day: date = _aware(entry.occurred_at).astimezone(zone).date()
+            is_hourly: bool = (
+                closed := tasks.get(entry.task_id)
+            ) is not None and closed.series_id in within_day
+            hourly_by_day[day] += is_hourly
             if _deadline(state, parents) is None:
                 no_due += 1
             elif _punctuality(entry, tasks.get(entry.task_id), parents) == ON_TIME:
                 on_time += 1
             else:
                 late += 1
-                late_by_day[_aware(entry.occurred_at).astimezone(zone).date()] += 1
+                late_by_day[day] += 1
+                hourly_late_by_day[day] += is_hourly
             by_context[_context_name(state, contexts)] += 1
             if state.get("priority") is not None:
                 by_priority[Priority(state["priority"]).name.lower()] += 1
@@ -432,6 +449,8 @@ class ReportUseCase(UseCase[ReportRequest, ReportOutputDTO]):
                     done=done_by_day[d],
                     created=created_by_day[d],
                     late=late_by_day[d],
+                    hourly=hourly_by_day[d],
+                    hourly_late=hourly_late_by_day[d],
                 )
                 for d in _days(first, last)
             ],
@@ -575,8 +594,7 @@ def _series(
     for series_id, occurrences in by_series.items():
         occurrences.sort(key=lambda t: t.created_at)
         latest: Task = occurrences[-1]
-        rule = next((t.recurrence for t in reversed(occurrences) if t.recurrence), None)
-        sub_daily: bool = rule is not None and rule.is_sub_daily
+        sub_daily: bool = _is_hourly(occurrences)
         outcomes: dict[TaskId, str | None] = {
             t.id: _outcome(t, closings.get(t.id)) for t in occurrences
         }
@@ -632,6 +650,7 @@ def _series(
                 missed=tally[MISSED],
                 pending=tally[PENDING],
                 streak=streak_of(slots, today),
+                in_a_row=streak_of([s for s in slots if s.outcome != SKIPPED], today),
                 rate=done / judged if judged else None,
                 timeline=[kinds.get(d, NO_SLOT) for d in days],
             )
@@ -641,6 +660,24 @@ def _series(
         sorted(hourly, key=lambda s: s.title.lower()),
         quiet,
     )
+
+
+def _is_hourly(occurrences: list[Task]) -> bool:
+    """Whether a series (oldest first) repeats within the day now."""
+    rule = next((t.recurrence for t in reversed(occurrences) if t.recurrence), None)
+    return rule is not None and rule.is_sub_daily
+
+
+def _hourly_series(members: list[Task]) -> set[TaskId | None]:
+    """The series, among these occurrences, that repeat within the day."""
+    by_series: dict[TaskId | None, list[Task]] = defaultdict(list)
+    for task in sorted(members, key=lambda t: t.created_at):
+        by_series[task.series_id].append(task)
+    return {
+        series_id
+        for series_id, occurrences in by_series.items()
+        if series_id is not None and _is_hourly(occurrences)
+    }
 
 
 def _outcome(task: Task, closing: TaskHistoryEntry | None) -> str | None:

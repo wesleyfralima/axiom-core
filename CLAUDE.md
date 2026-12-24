@@ -170,6 +170,10 @@ simulator: `python -m d_fake_infra`).
   left at the end of the day goes, `even_out.py` what moves from a full day
   to a lighter one. Both only propose: the interface does it with the use
   cases there are.
+- **The review:** `review.py`, on the report — the last whole week (hourly
+  occurrences not counted as tasks done), the one before, the habits (what
+  repeats at least weekly; a skip does not break "in a row"), and what is
+  worth a minute.
 - **Recurrence edit:** `UpdateTaskUseCase._repeat_by` — the due date stays,
   the rule starts at it (`build_recurrence`, shared with create), the next
   occurrences follow it. `count` = occurrences left, this one included.
