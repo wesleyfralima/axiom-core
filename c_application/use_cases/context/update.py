@@ -1,10 +1,11 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from a_core import DTO
 from a_core.exceptions import ValidationException
 from b_domain.entities import Context, User
 from b_domain.exceptions import ContextNameTakenError
 from b_domain.ports.use_case import UseCase
+from b_domain.value_objects.task_view import TaskView
 from c_application.dtos.context_dtos import ContextOutputDTO
 from c_application.mappers.context_mapper import ContextMapper
 from c_application.use_cases.context._common import load_user, parse_user_id
@@ -36,7 +37,8 @@ class UpdateContextOutputDTO(ContextOutputDTO):
 
 
 class UpdateContextUseCase(UseCase[UpdateContextInputDTO, UpdateContextOutputDTO]):
-    """Rename a context or change its icon or description."""
+    """Rename a context or change its icon or description. The saved views
+    limited to it follow its new name."""
 
     async def execute(self, request: UpdateContextInputDTO) -> UpdateContextOutputDTO:
         """Apply the changes.
@@ -67,6 +69,16 @@ class UpdateContextUseCase(UseCase[UpdateContextInputDTO, UpdateContextOutputDTO
             ):
                 raise ContextNameTakenError(request.name.strip())
 
+            # A view names its context, as it was typed
+            views: list[TaskView] = (
+                [
+                    view
+                    for view in await uow.task_views.list_by_user(user_id)
+                    if context.matches_name(str(view.filters.get("context_id") or ""))
+                ]
+                if request.name is not None and request.name.strip() != context.name
+                else []
+            )
             context.update(
                 self.clock.now(),
                 name=request.name,
@@ -74,6 +86,14 @@ class UpdateContextUseCase(UseCase[UpdateContextInputDTO, UpdateContextOutputDTO
                 description=request.description,
             )
             await uow.contexts.update(context)
+            for view in views:
+                await uow.task_views.save(
+                    replace(
+                        view,
+                        filters={**view.filters, "context_id": context.name},
+                        saved_at=self.clock.now(),
+                    )
+                )
 
         return ContextMapper.to_output(
             context,

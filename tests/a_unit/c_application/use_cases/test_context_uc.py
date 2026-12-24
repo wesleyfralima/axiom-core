@@ -11,6 +11,7 @@ from b_domain.exceptions import ContextNameTakenError
 from b_domain.value_objects import ContextId, Title, UserId
 from c_application.dtos import CreateTaskInputDTO
 from c_application.dtos.task_dtos import GetTaskRequest, ListTasksRequest
+from c_application.dtos.task_view_dtos import SaveTaskViewInputDTO, TaskViewsInputDTO
 from c_application.use_cases import (
     CreateContextUseCase,
     CreateTaskUseCase,
@@ -26,6 +27,10 @@ from c_application.use_cases.context.delete import DeleteContextInputDTO
 from c_application.use_cases.context.list import ListContextsInputDTO
 from c_application.use_cases.context.switch import SwitchContextInputDTO
 from c_application.use_cases.context.update import UpdateContextInputDTO
+from c_application.use_cases.task_view import (
+    ListTaskViewsUseCase,
+    SaveTaskViewUseCase,
+)
 from c_application.utils import find_context
 from tests.conftest import FakeClock, FakeUowFactory, UseCaseDeps
 
@@ -153,6 +158,37 @@ async def test_update_may_change_the_case_of_its_own_name(
     )
 
     assert updated.name == "Work"
+
+
+async def test_saved_views_follow_a_contexts_new_name(
+    use_case_context: UseCaseDeps, fake_uow_factory: FakeUowFactory
+) -> None:
+    user = await _user(fake_uow_factory)
+    await _context(use_case_context, user, "Work")
+    await _context(use_case_context, user, "Home")
+    for name, filters in (
+        ("urgent", {"context_id": "work", "priority": "HIGH"}),
+        ("chores", {"context_id": "Home"}),
+        ("late", {"due_before": "today"}),
+    ):
+        await SaveTaskViewUseCase(**use_case_context).execute(
+            SaveTaskViewInputDTO(
+                user_id=str(user.id), name=name, filters=filters, everywhere=True
+            )
+        )
+
+    await UpdateContextUseCase(**use_case_context).execute(
+        UpdateContextInputDTO(user_id=str(user.id), context="Work", name="Job")
+    )
+
+    listed = await ListTaskViewsUseCase(**use_case_context).execute(
+        TaskViewsInputDTO(user_id=str(user.id))
+    )
+    assert {v.name: v.filters for v in listed.views} == {
+        "urgent": {"context_id": "Job", "priority": "HIGH"},
+        "chores": {"context_id": "Home"},
+        "late": {"due_before": "today"},
+    }
 
 
 async def test_update_refuses_another_contexts_name(
