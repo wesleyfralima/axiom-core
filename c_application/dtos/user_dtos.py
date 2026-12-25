@@ -70,6 +70,7 @@ class UserPrefsInputDTO(DTO):
     notices: str | None = None  # task,timer,morning,close; "none"
     notice_shows: str | None = None  # title | time | nothing
     notice_delay: int | None = None  # minutes, 1 to 240
+    notice_before: str | None = None  # minutes before a task: "1440,10"
 
     # ------------------------------------------------------------------
     # Recurrence & automation
@@ -137,6 +138,7 @@ class UserPrefsOutputDTO(DTO):
     notices: str  # task,timer,morning,close; "none"
     notice_shows: str  # title | time | nothing
     notice_delay: int  # minutes
+    notice_before: str  # minutes before a task: "1440,10"
 
     # ------------------------------------------------------------------
     # Recurrence & automation

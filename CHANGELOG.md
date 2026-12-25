@@ -6,6 +6,22 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.67.0] — 2026-12-25
+
+### Added
+
+- **How long before a task it is told, more than once if wanted**: the
+  `notice_before` preference, in minutes (`"1440,10"`: a day before and ten
+  minutes before; up to five, up to a week; 0 is at its time), ten minutes
+  unless told otherwise. `NoticeKey.before` tells one from the other, and
+  `shown_as` what they are shown as: the last in the place of the others. One
+  that repeats is not told further ahead than it comes again (every day: not a
+  day before). `TaskNoticeDTO.days_ahead`: how many days until it starts.
+
+### Removed
+
+- `TASK_NOTICE`, the ten minutes that were everyone's.
+
 ## [0.66.0] — 2026-12-25
 
 ### Added

@@ -14,7 +14,7 @@ import pytest
 from a_core.exceptions import InvalidValueError, ValidationException
 from b_domain.entities import User
 from b_domain.value_objects import RecurrenceInterval
-from b_domain.value_objects.notices import NoticeKey, NoticeKind
+from b_domain.value_objects.notices import NoticeKey, NoticeKind, shown_as
 from b_domain.value_objects.work_calendar import CalendarDay, CalendarDayKind
 from c_application.dtos.recurrence_dtos import RecurrenceInputDTO
 from c_application.dtos.task_dtos import (
@@ -153,7 +153,7 @@ async def test_a_task_ten_minutes_before(phone: Phone) -> None:
     assert told.task.title == "Dentist" and not told.coming and told.by is None
     assert (told.starts, told.until) == (moment("10:00"), moment("11:00"))
     assert NoticeKey.parse(told.key) == NoticeKey(
-        kind=NoticeKind.TASK, of=dentist.id, at=moment("10:00")
+        kind=NoticeKind.TASK, of=dentist.id, at=moment("10:00"), before=10
     )
 
 
@@ -327,7 +327,7 @@ async def test_refusals(phone: Phone) -> None:
         await NoticesUseCase(**phone.deps).execute(
             NoticesRequest(user_id="?", since=moment("10:00"))
         )
-    for key in ("bird:1", "task:1@noon"):
+    for key in ("bird:1", "task:1@noon", "task:1~soon"):
         with pytest.raises(InvalidValueError):
             NoticeKey.parse(key)
 
@@ -340,3 +340,95 @@ async def test_the_preferences(phone: Phone) -> None:
     for wrong in ({"notices": "bird"}, {"notice_shows": "x"}, {"notice_delay": 0}):
         with pytest.raises(InvalidValueError):
             prefs.update(**wrong)
+
+
+# ------------------------------------------------------------- how long before
+
+
+async def test_as_long_before_as_wanted_and_as_many_times(phone: Phone) -> None:
+    await phone.prefer(notices="task", notice_before="0, 1440, 60")
+    dentist = await phone.add("Dentist", "2026-12-22 10:00", 60)
+
+    [day_before] = await phone.at("10:00")
+    [hour_before] = await phone.at("09:00", 22)
+    [at_its_time] = await phone.at("10:00", 22)
+
+    assert await phone.at("09:50", 22) == []
+    told = [day_before, hour_before, at_its_time]
+    assert [n.days_ahead for n in told if isinstance(n, TaskNoticeDTO)] == [1, 0, 0]
+    assert [NoticeKey.parse(n.key).before for n in told] == [1440, 60, 0]
+    # One on the screen, the last in the place of the others
+    assert {shown_as(n.key) for n in told} == {
+        f"task:{dentist.id}@2026-12-22T13:00:00+00:00"
+    }
+    # Moved to another hour, none of them is true any more
+    keys = tuple(n.key for n in told)
+    assert (await phone.ask(moment("10:01", 22), told=keys)).gone == []
+    await phone.change(dentist, due_date="2026-12-22 11:00")
+    assert (await phone.ask(moment("10:02", 22), told=keys)).gone == list(keys)
+
+
+async def test_two_that_came_together_are_one(phone: Phone) -> None:
+    await phone.prefer(notice_before="10,5")
+    await phone.add("Dentist", "today 10:00")
+
+    out = await phone.ask(moment("09:57"), moment("09:42"))
+
+    assert [NoticeKey.parse(n.key).before for n in out.notices] == [5]
+
+
+async def test_not_what_was_added_after_its_moment(phone: Phone) -> None:
+    await phone.prefer(notices="task", notice_before="1440,10")
+    phone.clock.set_time(moment("12:00").astimezone(UTC))
+    await phone.add("Dentist", "2026-12-22 10:00")
+
+    out = await phone.ask(moment("12:01"), moment("09:00"))
+
+    assert out.notices == []
+    assert len(await phone.at("09:50", 22)) == 1
+
+
+async def test_one_that_repeats_not_further_ahead_than_it_comes_again(
+    phone: Phone,
+) -> None:
+    await phone.prefer(notices="task", notice_before="1440,60")
+    await phone.daily("Pill", "2026-12-22 07:00")
+    await phone.daily("Gym", "2026-12-22 08:00", interval=2)
+    every_hour = RecurrenceInputDTO(
+        frequency=RecurrenceInterval.HOURLY, start_date="2026-12-22 09:00"
+    )
+    await phone.add("Water", "2026-12-22 09:00", 1, recurrence=every_hour)
+
+    assert await phone.at("07:00") == []
+    assert len(await phone.at("08:00")) == 1
+    assert await phone.at("09:00") == []
+    # An hour before: the two that do not come every hour
+    assert len(await phone.at("06:00", 22)) == 1
+    assert len(await phone.at("07:00", 22)) == 1
+    assert await phone.at("08:00", 22) == []
+
+
+async def test_a_week_before_reaches_a_series_left_open(phone: Phone) -> None:
+    await phone.prefer(notices="task", notice_before="2880")
+    weekly = RecurrenceInputDTO(
+        frequency=RecurrenceInterval.WEEKLY, start_date="2026-12-17 10:00"
+    )
+    await phone.add("Report", "2026-12-17 10:00", recurrence=weekly)
+
+    [told] = await phone.at("10:00", 22)
+
+    assert isinstance(told, TaskNoticeDTO)
+    assert (told.coming, told.days_ahead, told.starts) == (
+        True,
+        2,
+        moment("10:00", 24),
+    )
+
+
+async def test_how_long_before_as_a_preference() -> None:
+    prefs = User.create(username="ann", email="ann@test.com").preferences
+    assert prefs.notice_leads == (timedelta(minutes=10),)
+    assert prefs.update(notice_before="10, 1440,10").notice_before == "1440,10"
+    for wrong in ("", "soon", "-1", "10081", "1,2,3,4,5,6"):
+        with pytest.raises(InvalidValueError):
+            prefs.update(notice_before=wrong)
