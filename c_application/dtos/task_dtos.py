@@ -216,6 +216,9 @@ class TaskOutputDTO(DTO):
     # A parent with subtasks: the part of its estimate that is its own (on
     # its day; its subtasks count on theirs). None: all of it is its own
     own_minutes: int | None = None
+    # The same with the subtasks due with it: how long its place on the
+    # calendar is
+    here_minutes: int | None = None
     due_date: datetime | None = None
     is_overdue: bool = False
 
