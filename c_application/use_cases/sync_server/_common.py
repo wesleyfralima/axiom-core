@@ -28,6 +28,8 @@ MAX_CLOCK_AHEAD: timedelta = timedelta(days=1)
 its changes would win over everything for as long."""
 
 USERNAME: re.Pattern[str] = re.compile(r"[A-Za-z0-9._-]{3,32}")
+EMAIL: re.Pattern[str] = re.compile(r"[^@\s]+@[^@\s.]+(\.[^@\s.]+)+")
+MOST_EMAIL: int = 255
 MIN_PASSWORD: int = 8
 
 
@@ -114,6 +116,32 @@ async def newest_version(
     if joining is not None:
         known.append(joining)
     return max(known, default=None)
+
+
+def checked_username(username: str) -> str:
+    """A username an account may have.
+
+    Raises:
+        ValidationException: If it is not one.
+    """
+    username = username.strip()
+    if not USERNAME.fullmatch(username):
+        raise ValidationException(
+            "A username has 3 to 32 letters, digits, dots, dashes or underscores."
+        )
+    return username
+
+
+def checked_email(email: str) -> str:
+    """An e-mail address.
+
+    Raises:
+        ValidationException: If it does not look like one.
+    """
+    email = email.strip()
+    if len(email) > MOST_EMAIL or not EMAIL.fullmatch(email):
+        raise ValidationException("That is not an e-mail address.")
+    return email
 
 
 def checked_password(password: str) -> str:

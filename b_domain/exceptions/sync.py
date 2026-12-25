@@ -95,6 +95,16 @@ class TooManyAttemptsError(SyncRefusedError):
         )
 
 
+class TooManyAccountsError(TooManyAttemptsError):
+    """More accounts were created than the server takes, from one address or
+    in all; ``retry_at`` is when it takes one again."""
+
+    def __init__(self, retry_at: datetime, now: datetime) -> None:
+        super().__init__(retry_at, now)
+        self.message = "Too many accounts were created today. Try again later."
+        self.args = (self.message,)
+
+
 class WrongCredentialsError(SyncRefusedError):
     """A wrong invite, username or password."""
 

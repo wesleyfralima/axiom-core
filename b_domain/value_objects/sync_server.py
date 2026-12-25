@@ -38,6 +38,8 @@ class SyncAccount(ValueObject):
         email (str): The owner's e-mail.
         password_hash (str): The password, hashed (bcrypt).
         created_at (datetime): When it was created.
+        terms (str | None): Which terms of use were agreed to (None: made
+            before there were any).
     """
 
     account_id: UUID
@@ -45,6 +47,7 @@ class SyncAccount(ValueObject):
     email: str
     password_hash: str
     created_at: datetime
+    terms: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -97,5 +100,21 @@ class LoginAttempt(ValueObject):
 
     attempt_id: UUID
     username_hash: str
+    address_hash: str | None
+    at: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class SignUp(ValueObject):
+    """An account somebody tried to create with no invite, kept for as long
+    as it counts (``use_cases/sync_server/sign_up.py``).
+
+    Attributes:
+        sign_up_id (UUID): The try.
+        address_hash (str | None): Where it came from, hashed, when known.
+        at (datetime): When.
+    """
+
+    sign_up_id: UUID
     address_hash: str | None
     at: datetime

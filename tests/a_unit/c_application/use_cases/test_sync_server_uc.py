@@ -29,6 +29,7 @@ from b_domain.value_objects.app_version import AppVersion
 from b_domain.value_objects.sync import Hlc, SyncEntity, SyncOperation
 from b_domain.value_objects.sync_server import (
     LoginAttempt,
+    SignUp,
     SyncAccount,
     SyncDevice,
     secret_hash,
@@ -85,6 +86,7 @@ class MemoryServerStore(SyncServerStore):
     by_id: dict[UUID, SyncDevice] = field(default_factory=dict)
     log: list[tuple[UUID, SyncOperation]] = field(default_factory=list)
     attempts: list[LoginAttempt] = field(default_factory=list)
+    tries: list[SignUp] = field(default_factory=list)
     lose_the_race: bool = False
 
     async def add_invite(self, code_hash: str, now: datetime) -> None:
@@ -93,12 +95,27 @@ class MemoryServerStore(SyncServerStore):
     async def invite_is_open(self, code_hash: str) -> bool:
         return self.invites.get(code_hash) is False
 
-    async def create_account(self, account: SyncAccount, invite_hash: str) -> bool:
-        if self.lose_the_race or self.invites.get(invite_hash) is not False:
+    async def create_account(
+        self, account: SyncAccount, invite_hash: str | None
+    ) -> bool:
+        if self.lose_the_race:
             return False
-        self.invites[invite_hash] = True
+        if invite_hash is not None:
+            if self.invites.get(invite_hash) is not False:
+                return False
+            self.invites[invite_hash] = True
         self.accounts[account.account_id] = account
         return True
+
+    async def add_sign_up(self, sign_up: SignUp, forget_before: datetime) -> None:
+        self.tries = [t for t in self.tries if t.at >= forget_before]
+        self.tries.append(sign_up)
+
+    async def sign_ups(self, since: datetime) -> list[SignUp]:
+        return [t for t in self.tries if t.at >= since]
+
+    async def agree_to_terms(self, account_id: UUID, terms: str) -> None:
+        self.accounts[account_id] = replace(self.accounts[account_id], terms=terms)
 
     async def account_by_username(self, username: str) -> SyncAccount | None:
         return next(

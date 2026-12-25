@@ -17,9 +17,9 @@ from c_application.dtos.sync_server_dtos import (
     SyncAccountOutputDTO,
 )
 from c_application.use_cases.sync_server._common import (
-    USERNAME,
     SyncServerUseCase,
     checked_password,
+    checked_username,
     parse_uuid,
 )
 
@@ -44,11 +44,8 @@ class CreateSyncAccountUseCase(
             SyncConflictError: If the username or the ID is taken.
         """
         account_id: UUID = parse_uuid(request.account_id, "account ID")
-        username: str = request.username.strip()
-        if not USERNAME.fullmatch(username):
-            raise ValidationException(
-                "A username has 3 to 32 letters, digits, dots, dashes or underscores."
-            )
+        username: str = checked_username(request.username)
+        # A device sends the one it has: only what cannot be one is refused
         if "@" not in request.email:
             raise ValidationException("That is not an e-mail address.")
         checked_password(request.password)

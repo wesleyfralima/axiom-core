@@ -1,5 +1,5 @@
-"""The sync server's side: invites, accounts, devices, push and pull, and
-the web app's sessions.
+"""The sync server's side: accounts (with an invite or none), devices, push
+and pull, and the web app's sessions.
 
 These use cases only keep the log: they never apply an operation nor know
 the merge rule. What the web app works on is a copy of the account made from
@@ -13,6 +13,7 @@ from .devices import ListServerDevicesUseCase, RevokeServerDeviceUseCase
 from .invite import CreateInviteUseCase
 from .pull import ServePullUseCase
 from .push import AcceptPushUseCase
+from .sign_up import AgreeToTermsUseCase, SignUpUseCase
 from .web_session import (
     ChangePasswordUseCase,
     DeleteAccountUseCase,
@@ -26,6 +27,7 @@ __all__ = [
     "MAX_BATCH",
     "MAX_CLOCK_AHEAD",
     "AcceptPushUseCase",
+    "AgreeToTermsUseCase",
     "ChangePasswordUseCase",
     "CreateInviteUseCase",
     "CreateSyncAccountUseCase",
@@ -36,6 +38,7 @@ __all__ = [
     "RegisterSyncDeviceUseCase",
     "RevokeServerDeviceUseCase",
     "ServePullUseCase",
+    "SignUpUseCase",
     "SyncServerUseCase",
     "WebAccountUseCase",
     "WebSessionUseCase",
