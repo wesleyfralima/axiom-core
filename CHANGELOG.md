@@ -6,6 +6,20 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.63.0] — 2026-12-25
+
+Product Backlog 11.
+
+### Added
+
+- `NoticesUseCase`: what one user is to be told with the app closed, between
+  two moments — a task with a time, ten minutes before it starts (a hard
+  deadline, before its estimate); a timer left running past its day; the
+  morning; the end of the day — and which of those told are not so any more.
+- The preferences `notices` (which of them), `notice_shows` (`title`, `time`
+  or `nothing`) and `notice_delay` (15 minutes): the web app's, as
+  `whole_weeks`.
+
 ## [0.62.0] — 2026-12-25
 
 Product Backlog 10, the owner's second round of answers.

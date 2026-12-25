@@ -175,9 +175,11 @@ class LoggedInOutputDTO(DTO):
 
 @dataclass(frozen=True, kw_only=True)
 class WebSessionOutputDTO(DTO):
-    """A browser's session, still good."""
+    """A browser's session, still good: its account, and its own ID (of a
+    device of the account)."""
 
     account_id: str
+    session_id: str
 
 
 @dataclass(frozen=True, kw_only=True)

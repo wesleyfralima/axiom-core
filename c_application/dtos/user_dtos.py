@@ -66,6 +66,11 @@ class UserPrefsInputDTO(DTO):
     daily_summary_enabled: bool | None = None
     daily_summary_time: str | None = None  # HH:MM
 
+    # The web app's, on a phone or browser with it closed
+    notices: str | None = None  # task,timer,morning,close; "none"
+    notice_shows: str | None = None  # title | time | nothing
+    notice_delay: int | None = None  # minutes, 1 to 240
+
     # ------------------------------------------------------------------
     # Recurrence & automation
     # ------------------------------------------------------------------
@@ -127,6 +132,11 @@ class UserPrefsOutputDTO(DTO):
 
     daily_summary_enabled: bool
     daily_summary_time: str  # HH:MM
+
+    # The web app's, on a phone or browser with it closed
+    notices: str  # task,timer,morning,close; "none"
+    notice_shows: str  # title | time | nothing
+    notice_delay: int  # minutes
 
     # ------------------------------------------------------------------
     # Recurrence & automation
