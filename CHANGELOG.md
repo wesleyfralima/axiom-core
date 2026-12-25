@@ -6,6 +6,15 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.68.0] — 2026-12-25
+
+### Added
+
+- **An account with no invite**: `SignUpUseCase` creates it and logs its browser
+  in. How many are made is limited: 20 tries in a day from one address, and so
+  many in all as the server says (`TooManyAccountsError`). `SyncAccount.terms`:
+  which terms of use were agreed to; `AgreeToTermsUseCase`, when they change.
+
 ## [0.67.0] — 2026-12-25
 
 ### Added

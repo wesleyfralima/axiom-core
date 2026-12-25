@@ -64,22 +64,8 @@ class LogInUseCase(PasswordUseCase[LogInInputDTO, LoggedInOutputDTO]):
         account: SyncAccount = await self._check_password(
             request.username, request.password, request.address
         )
-        now: datetime = self.clock.now()
-        if request.replaces:
-            await _end(self.store, request.replaces, now)
-        token: str = new_secret()
-        await self.store.add_device(
-            SyncDevice(
-                device_id=uuid4(),
-                account_id=account.account_id,
-                name=request.name.strip()[:64] or "A browser",
-                token_hash=secret_hash(token),
-                joined_at=now,
-                web=True,
-            )
-        )
-        return LoggedInOutputDTO(
-            account_id=str(account.account_id), username=account.username, token=token
+        return await open_session(
+            self.store, account, request.name, request.replaces, self.clock.now()
         )
 
 
@@ -120,6 +106,7 @@ class WebAccountUseCase(_WebSessionUseCase[ServerTokenInputDTO, WebAccountOutput
             username=account.username,
             session_id=str(session.device_id),
             devices=[d for d in devices if not d.revoked],
+            terms=account.terms,
         )
 
 
@@ -184,6 +171,32 @@ class LogOutUseCase(SyncServerUseCase[ServerTokenInputDTO, None]):
     async def execute(self, request: ServerTokenInputDTO) -> None:
         """End the session."""
         await _end(self.store, request.token, self.clock.now())
+
+
+async def open_session(
+    store: SyncServerStore,
+    account: SyncAccount,
+    name: str,
+    replaces: str | None,
+    now: datetime,
+) -> LoggedInOutputDTO:
+    """Log a browser in to an account; the session it had ends."""
+    if replaces:
+        await _end(store, replaces, now)
+    token: str = new_secret()
+    await store.add_device(
+        SyncDevice(
+            device_id=uuid4(),
+            account_id=account.account_id,
+            name=name.strip()[:64] or "A browser",
+            token_hash=secret_hash(token),
+            joined_at=now,
+            web=True,
+        )
+    )
+    return LoggedInOutputDTO(
+        account_id=str(account.account_id), username=account.username, token=token
+    )
 
 
 async def _end(store: SyncServerStore, token: str, now: datetime) -> None:

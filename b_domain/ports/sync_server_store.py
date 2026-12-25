@@ -6,7 +6,12 @@ from datetime import datetime
 from uuid import UUID
 
 from b_domain.value_objects.sync import SyncOperation
-from b_domain.value_objects.sync_server import LoginAttempt, SyncAccount, SyncDevice
+from b_domain.value_objects.sync_server import (
+    LoginAttempt,
+    SignUp,
+    SyncAccount,
+    SyncDevice,
+)
 
 
 class SyncServerStore(ABC):
@@ -26,13 +31,28 @@ class SyncServerStore(ABC):
         """Whether an invite exists and was not used."""
 
     @abstractmethod
-    async def create_account(self, account: SyncAccount, invite_hash: str) -> bool:
-        """Create an account and use up its invite, together.
+    async def create_account(
+        self, account: SyncAccount, invite_hash: str | None
+    ) -> bool:
+        """Create an account and use up its invite, together; with None, it
+        needs none.
 
         Returns:
-            bool: False when the invite was used meanwhile (nothing is
-            created).
+            bool: False when the invite was used, or the username taken,
+            meanwhile (nothing is created).
         """
+
+    @abstractmethod
+    async def add_sign_up(self, sign_up: SignUp, forget_before: datetime) -> None:
+        """Keep a try, and forget the ones older than ``forget_before``."""
+
+    @abstractmethod
+    async def sign_ups(self, since: datetime) -> list[SignUp]:
+        """The tries since a moment, in order."""
+
+    @abstractmethod
+    async def agree_to_terms(self, account_id: UUID, terms: str) -> None:
+        """Keep which terms of use an account agreed to."""
 
     @abstractmethod
     async def account_by_username(self, username: str) -> SyncAccount | None:

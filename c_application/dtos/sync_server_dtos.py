@@ -31,6 +31,38 @@ class CreateSyncAccountInputDTO(DTO):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SignUpInputDTO(DTO):
+    """Request to create an account with no invite, and log its browser in.
+
+    Attributes:
+        username (str): To log in (3 to 32 letters, digits, ``._-``).
+        email (str): The owner's e-mail.
+        password (str): At least 8 characters.
+        terms (str): Which terms of use were agreed to.
+        name (str): What the browser is ("Chrome on Android").
+        address (str | None): Where the request comes from (how many come
+            from one is limited).
+        replaces (str | None): The token this browser had, which ends.
+    """
+
+    username: str
+    email: str
+    password: str = field(repr=False)
+    terms: str
+    name: str
+    address: str | None = None
+    replaces: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True, kw_only=True)
+class AgreeToTermsInputDTO(DTO):
+    """The account of the browser that asks agrees to these terms of use."""
+
+    token: str = field(repr=False)
+    terms: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class SyncAccountOutputDTO(DTO):
     """An account that was created."""
 
@@ -225,8 +257,10 @@ class WebAccountOutputDTO(DTO):
         session_id (str): Which of the devices is asking.
         devices (list[ServerDeviceOutputDTO]): Where the account is open:
             the devices that sync and the browsers logged in.
+        terms (str | None): The terms of use agreed to.
     """
 
     username: str
     session_id: str
     devices: list[ServerDeviceOutputDTO]
+    terms: str | None = None
