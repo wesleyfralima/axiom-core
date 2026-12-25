@@ -45,7 +45,7 @@ from c_application.use_cases.task.timer import time_of
 from c_application.utils import format_task_recurrence
 from c_application.utils.date_input import DateInput, local_today, resolve_date_input
 from c_application.utils.prefs import prefs_of
-from c_application.utils.recurrence_input import WEEK_STARTS
+from c_application.utils.week import first_of_week
 from c_application.utils.work_calendar import use_work_calendar
 
 _NO_CONTEXT: str = "none"
@@ -535,12 +535,7 @@ def _period(
 ) -> tuple[date, date, str]:
     """The first and last day, and how to call the period."""
     if request.period == "week":
-        week_start: int = WEEK_STARTS[prefs.week_start]
-        return (
-            today - timedelta(days=(today.weekday() - week_start) % 7),
-            today,
-            "this week",
-        )
+        return first_of_week(today, prefs.week_start), today, "this week"
     if request.period == "month":
         return today.replace(day=1), today, "this month"
     if request.period not in (None, ""):

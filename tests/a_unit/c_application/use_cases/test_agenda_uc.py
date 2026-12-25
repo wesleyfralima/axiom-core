@@ -12,7 +12,8 @@ import pytest
 
 from a_core.exceptions import EntityNotFound, ValidationException
 from b_domain.entities import User
-from b_domain.value_objects import RecurrenceInterval
+from b_domain.ports.repositories.filters import TaskFilter
+from b_domain.value_objects import RecurrenceInterval, TaskId
 from b_domain.value_objects.work_calendar import CalendarDay, CalendarDayKind
 from c_application.dtos.recurrence_dtos import RecurrenceInputDTO
 from c_application.dtos.task_dtos import (
@@ -165,6 +166,134 @@ async def test_the_occurrences_to_come_are_there_and_count(
         [("Gym", True, datetime(2026, 12, 23, 19, 30))],
     ]
     assert [d.load.planned_minutes for d in out.days] == [60, 60, 60]
+
+
+async def as_chosen(deps: UseCaseDeps, user: User) -> AgendaOutputDTO:
+    return await AgendaUseCase(**deps).execute(
+        AgendaRequest(user_id=str(user.id), as_chosen=True)
+    )
+
+
+async def test_the_next_seven_days_unless_in_whole_weeks(
+    use_case_context: UseCaseDeps, user: User
+) -> None:
+    out = await as_chosen(use_case_context, user)
+
+    assert [d.day for d in out.days] == [MONDAY + timedelta(days=n) for n in range(7)]
+    assert (out.gone, out.next_week) == ([], None)
+
+
+@pytest.mark.parametrize(
+    ("week_start", "gone", "next_week", "last"),
+    [
+        ("monday", [21, 22, 23], date(2026, 12, 28), date(2027, 1, 3)),
+        ("sunday", [20, 21, 22, 23], date(2026, 12, 27), date(2027, 1, 2)),
+    ],
+)
+async def test_whole_weeks_this_one_and_the_next(
+    use_case_context: UseCaseDeps,
+    user: User,
+    fake_uow_factory: FakeUowFactory,
+    fake_clock: FakeClock,
+    week_start: str,
+    gone: list[int],
+    next_week: date,
+    last: date,
+) -> None:
+    user.preferences = user.preferences.update(week_start=week_start, whole_weeks=True)
+    async with fake_uow_factory() as uow:
+        await uow.users.update(user)
+    fake_clock.set_time(datetime(2026, 12, 24, 9, 0, tzinfo=UTC))
+
+    out = await as_chosen(use_case_context, user)
+
+    assert [d.day for d in out.gone] == [on(day) for day in gone]
+    assert out.next_week == next_week
+    assert (out.days[0].day, out.days[-1].day) == (on(24), last)
+
+
+async def test_the_days_gone_have_what_was_done_on_them(
+    use_case_context: UseCaseDeps,
+    user: User,
+    fake_uow_factory: FakeUowFactory,
+    fake_clock: FakeClock,
+) -> None:
+    deps = use_case_context
+
+    async def done(task: TaskOutputDTO, day: int, hour: int) -> None:
+        fake_clock.set_time(datetime(2026, 12, day, hour, 0, tzinfo=UTC))
+        await CompleteTaskUseCase(**deps).execute(
+            TaskByUserRequest(user_id=str(user.id), task_id_prefix=task.id)
+        )
+
+    async def steps(parent: TaskOutputDTO, *titles: str) -> list[TaskOutputDTO]:
+        added = await AddSubtasksUseCase(**deps).execute(
+            AddSubtasksInputDTO(
+                user_id=str(user.id), parent_id=parent.id, titles=list(titles)
+            )
+        )
+        return added.subtasks
+
+    user.preferences = user.preferences.update(whole_weeks=True, timezone="Etc/GMT+3")
+    async with fake_uow_factory() as uow:
+        await uow.users.update(user)
+    trip = await add(deps, user, "Trip", "2026-12-26", 60)
+    tickets, _ = await steps(trip, "Tickets", "Bags")
+    room = await add(deps, user, "Room", "today", 60)
+    (sweep,) = await steps(room, "Sweep")
+    bill = await add(deps, user, "Bill", "today", 10)
+    today = await add(deps, user, "Coffee", "2026-12-24", 15)
+    water = [await add(deps, user, "Water", "2026-12-23", 5) for _ in range(2)]
+    async with fake_uow_factory() as uow:
+        for glass in await uow.tasks.list(TaskFilter(user_id=user.id)):
+            if str(glass.title) == "Water":
+                glass.series_id = TaskId.from_string(water[0].id)
+                await uow.tasks.update(glass)
+    await done(tickets, 22, 10)
+    await done(sweep, 22, 11)
+    await done(room, 22, 12)
+    # 23:00 of the 22nd where the user is
+    await done(bill, 23, 2)
+    # A series done twice on a day is there once
+    for hour, one in enumerate(water, start=18):
+        await done(one, 23, hour)
+    await done(today, 24, 12)
+
+    out = await as_chosen(deps, user)
+
+    assert [
+        (d.day, d.day_off, [(t.title, t.parent_title) for t in d.done])
+        for d in out.gone
+    ] == [
+        (on(21), None, []),
+        (on(22), None, [("Tickets", "Trip"), ("Room", None), ("Bill", None)]),
+        (on(23), None, [("Water", None)]),
+    ]
+
+
+async def test_only_the_days_asked_for_are_evened_out(
+    use_case_context: UseCaseDeps, user: User, fake_clock: FakeClock
+) -> None:
+    deps = use_case_context
+    fake_clock.set_time(datetime(2026, 12, 21, 7, 0, tzinfo=UTC))
+    await add(deps, user, "Now", "today", 400)
+    await add(deps, user, "Now too", "today", 400)
+    await add(deps, user, "Then", "2026-12-28", 300)
+    await add(deps, user, "Then too", "2026-12-28", 400)
+
+    async def evened(start: date | None, days: int) -> list[tuple[str, date]]:
+        out = await EvenOutUseCase(**deps).execute(
+            EvenOutRequest(user_id=str(user.id), start=start, days=days)
+        )
+        return [(m.title, m.day) for m in out.moves]
+
+    assert await evened(None, 7) == [("Now", on(22))]
+    assert await evened(on(28), 7) == [("Then too", on(29))]
+    # A screen of last week: the days gone are left, and the rest is evened out
+    assert await evened(on(18), 5) == [("Now", on(22))]
+    assert await evened(on(14), 7) == []
+    with pytest.raises(ValidationException):
+        await evened(on(28), 62)
 
 
 async def test_an_agenda_has_some_days(

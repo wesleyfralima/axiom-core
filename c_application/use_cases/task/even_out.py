@@ -19,17 +19,20 @@ from c_application.use_cases.task.agenda import (
     MAX_DAYS,
     Agenda,
     AgendaDay,
-    collect_agenda,
+    agenda_from,
 )
 from c_application.use_cases.task.capacity import own_minutes
+from c_application.use_cases.task.today import Day, collect_day
 
 
 @dataclass(frozen=True, kw_only=True)
 class EvenOutRequest(DTO):
-    """The next days of one user, today included."""
+    """So many days of one user, from ``start`` (None: today) on; those
+    already gone are left alone."""
 
     user_id: str
     days: int = 7
+    start: date | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -65,10 +68,16 @@ class EvenOutUseCase(UseCase[EvenOutRequest, EvenOutOutputDTO]):
             raise ValidationException(f"An agenda has 1 to {MAX_DAYS} days.")
         moves: list[EvenOutMoveDTO] = []
         async with self.uow as uow:
-            agenda: Agenda = await collect_agenda(
-                uow, user_id, self.clock.now(), request.days
-            )
-            for day in agenda.days:
+            base: Day = await collect_day(uow, user_id, self.clock.now(), None)
+            first: date = request.start or base.today
+            ahead: int = (first - base.today).days + request.days
+            if ahead < 1:
+                return EvenOutOutputDTO()
+            if ahead > MAX_DAYS:
+                raise ValidationException(f"An agenda has 1 to {MAX_DAYS} days.")
+            agenda: Agenda = await agenda_from(uow, user_id, base, ahead)
+            days: list[AgendaDay] = [d for d in agenda.days if d.day >= first]
+            for day in days:
                 if day.day_off is not None or day.over <= 0:
                     continue
                 free: list[tuple[int, Task]] = [
@@ -82,8 +91,9 @@ class EvenOutUseCase(UseCase[EvenOutRequest, EvenOutOutputDTO]):
                     to: AgendaDay | None = min(
                         (
                             d
-                            for d in agenda.days[1:]
+                            for d in days
                             if d is not day
+                            and d.day != base.today
                             and d.is_business_day
                             and d.has_room_for(minutes)
                         ),

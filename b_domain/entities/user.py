@@ -40,6 +40,9 @@ class UserPrefs(ValueObject):
     # ------------------------------------------------------------------
     timezone: str = "UTC"
     week_start: Literal["monday", "sunday"] = "monday"
+    # The web app's days ahead: whole weeks, from ``week_start``, or the next
+    # seven. Not synced: all the browsers share the server's
+    whole_weeks: bool = False
     # The hours most focused on one daily thing (work, school): for Axiom
     # Flow, which is off — not shown among the preferences for now
     working_hours_start: int = 9  # 09:00
