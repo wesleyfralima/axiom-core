@@ -107,9 +107,8 @@ class SeriesReportDTO(DTO):
         pending (int): Today's slot, not done yet (0 or 1).
         streak (int): The current streak: slots done in a row, up to the
             latest one gone by (not limited to the period; today's, still
-            pending, does not break it).
-        in_a_row (int): The same, but a skipped slot does not break it (nor
-            counts): only a missed one does.
+            pending, does not break it). One skipped alone does not break it,
+            nor counts; two in a row do.
         rate (float | None): Done ÷ (done + skipped + missed) in the period
             (None when none of them happened).
         timeline (list[str]): One entry per day of the period: "none" (no
@@ -128,7 +127,6 @@ class SeriesReportDTO(DTO):
     streak: int
     rate: float | None
     pending: int = 0
-    in_a_row: int = 0
     timeline: list[str] = field(default_factory=list)
 
 
@@ -645,7 +643,6 @@ def _series(
                 missed=tally[MISSED],
                 pending=tally[PENDING],
                 streak=streak_of(slots, today),
-                in_a_row=streak_of([s for s in slots if s.outcome != SKIPPED], today),
                 rate=done / judged if judged else None,
                 timeline=[kinds.get(d, NO_SLOT) for d in days],
             )

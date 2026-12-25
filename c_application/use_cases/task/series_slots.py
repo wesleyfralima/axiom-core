@@ -35,6 +35,9 @@ NO_SLOT: str = "none"
 _BEST: tuple[str, ...] = (ON_TIME, LATE, SKIPPED)
 _DONE: frozenset[str] = frozenset({ON_TIME, LATE})
 
+# So many skipped slots in a row do not break a streak (owner, 2026-12-25)
+_MOST_SKIPPED: int = 1
+
 # A series walked one slot at a time never goes further than this
 _MOST_SLOTS: int = 50_000
 
@@ -149,13 +152,21 @@ def series_slots(
 
 def streak_of(slots: list[Slot], today: date) -> int:
     """Done slots in a row up to the latest one gone by (today's, still
-    pending, does not break it; a slot ahead does not count)."""
+    pending, does not break it; a slot ahead does not count). One skipped
+    alone does not break it, nor counts; two in a row do, as a missed one."""
     count: int = 0
+    skipped: int = 0
     for slot in reversed(slots):
         if slot.day > today or (slot.day == today and slot.outcome is None):
             continue
+        if slot.outcome == SKIPPED:
+            skipped += 1
+            if skipped > _MOST_SKIPPED:
+                break
+            continue
         if not slot.is_done:
             break
+        skipped = 0
         count += 1
     return count
 

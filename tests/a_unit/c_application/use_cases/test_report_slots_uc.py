@@ -44,6 +44,13 @@ from c_application.use_cases.task.report import (
     ReportRequest,
     SeriesReportDTO,
 )
+from c_application.use_cases.task.series_slots import (
+    LATE,
+    ON_TIME,
+    SKIPPED,
+    Slot,
+    streak_of,
+)
 from c_application.use_cases.task.snooze import SnoozeTaskRequest
 from tests.conftest import FakeClock, FakeUowFactory, UseCaseDeps
 
@@ -466,3 +473,40 @@ async def test_a_reopen_after_the_period_still_counts(
 
     assert last_week.done == 0
     assert last_week.end - last_week.start == timedelta(days=6)
+
+
+# --- The streak: one skipped alone does not break it ---------------------------------
+
+
+@pytest.mark.parametrize(
+    ("days", "expected"),
+    [
+        ("dddd", 4),
+        ("ddsd", 3),
+        # The last one skipped, and today still to do
+        ("dds.", 2),
+        ("dsdsd", 3),
+        # Two in a row, wherever they are
+        ("ddssd", 1),
+        ("ddss", 0),
+        ("ddsmd", 1),
+        ("ddmsd", 1),
+        ("s", 0),
+        ("", 0),
+    ],
+)
+async def test_the_streak(days: str, expected: int) -> None:
+    how = {"d": ON_TIME, "s": SKIPPED}
+    start = datetime(2026, 3, 2, 7, 0)
+    slots = [
+        Slot(moment=start + timedelta(days=i), outcome=how.get(d))
+        for i, d in enumerate(days)
+    ]
+    today = (start + timedelta(days=max(len(days) - 1, 0))).date()
+    if not days.endswith("."):
+        today += timedelta(days=1)
+    assert streak_of(slots, today) == expected
+    late = [
+        Slot(moment=s.moment, outcome=LATE if s.is_done else s.outcome) for s in slots
+    ]
+    assert streak_of(late, today) == expected

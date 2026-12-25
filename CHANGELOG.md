@@ -6,6 +6,22 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.62.0] — 2026-12-25
+
+Product Backlog 10, the owner's second round of answers.
+
+### Added
+
+- `start_of`, `Task.begins`: when a task takes its place on the clock — a hard
+  deadline (`strict_due`), its estimate before it. Fitting a task in and the
+  plan for what a day left count that time as taken, not the time after it.
+
+### Changed
+
+- A streak (`streak_of`) is not broken by one skipped alone, nor does it count
+  it; two skipped in a row do break it. The report and the review have the same
+  number now: `SeriesReportDTO.in_a_row` is gone, `streak` says it.
+
 ## [0.61.0] — 2026-12-25
 
 Product Backlog 10.

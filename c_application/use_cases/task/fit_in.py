@@ -55,7 +55,10 @@ class FitInUseCase(UseCase[FitInRequest, FitInOutputDTO]):
             agenda: Agenda = await collect_agenda(uow, user_id, self.clock.now(), 1)
             base = agenda.base
             busy: list[tuple[datetime, datetime]] = [
-                (wall, wall + timedelta(minutes=t.estimated_duration_minutes))
+                (
+                    t.begins(wall),
+                    t.begins(wall) + timedelta(minutes=t.estimated_duration_minutes),
+                )
                 for wall, t in [
                     *((base.wall(t), t) for t in agenda.days[0].tasks),
                     *((base.wall(t), t) for t in base.done if t.due_date is not None),

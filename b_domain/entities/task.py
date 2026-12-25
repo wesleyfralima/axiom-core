@@ -23,7 +23,12 @@ from b_domain.events.task_events import (
 )
 from b_domain.exceptions.recurrence import NotRecurringTaskError
 from b_domain.value_objects import Description, Priority, TaskId, TaskStatus, Title
-from b_domain.value_objects.dates import DueDate, build_axiom_date, deadline_of
+from b_domain.value_objects.dates import (
+    DueDate,
+    build_axiom_date,
+    deadline_of,
+    start_of,
+)
 from b_domain.value_objects.enums import EnergyLevel, TaskComplexity
 from b_domain.value_objects.identifiers import ContextId, UserId
 from b_domain.value_objects.recurrences import RecurrenceRule
@@ -979,6 +984,11 @@ class Task(Entity):
         ):
             return parent.deadline()
         return self.due_date.deadline(self.estimated_duration_minutes, self.strict_due)
+
+    def begins(self, due: datetime) -> datetime:
+        """When it takes its place on the clock, due at ``due`` (wall-clock
+        time): then, or before it with a hard deadline (see ``start_of``)."""
+        return start_of(due, self.estimated_duration_minutes, self.strict_due)
 
     def is_overdue(self, now: datetime, parent: Optional["Task"] = None) -> bool:
         """Past its deadline (whatever its status: the caller decides)."""
