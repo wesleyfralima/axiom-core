@@ -6,6 +6,18 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.61.0] — 2026-12-25
+
+Product Backlog 10.
+
+### Added
+
+- The days ahead in whole weeks, for who sees them so (`UserPrefs.whole_weeks`,
+  each device its own): `AgendaRequest(as_chosen=True)` gives this week and the
+  next, from `week_start`, and what was done on each of this one's days already
+  gone (`gone`, `next_week`).
+- `EvenOutRequest.start`: only the days asked for are evened out.
+
 ## [0.60.0] — 2026-12-24
 
 Product Backlog 10.

@@ -33,7 +33,7 @@ from c_application.use_cases.task.series_slots import (
     ON_TIME,
     SKIPPED,
 )
-from c_application.utils.recurrence_input import WEEK_STARTS
+from c_application.utils.week import first_of_week
 
 DONE: str = "done"
 """A habit's day that was done, on time or not."""
@@ -166,10 +166,9 @@ class ReviewUseCase(UseCase[ReviewRequest, ReviewOutputDTO]):
             )
 
         today: date = agenda.base.today
-        into: int = (
-            today.weekday() - WEEK_STARTS[agenda.base.prefs.week_start]
-        ) % _WEEK
-        end: date = today - timedelta(days=into + 1)
+        end: date = first_of_week(today, agenda.base.prefs.week_start) - timedelta(
+            days=1
+        )
         report: ReportOutputDTO = await ReportUseCase(
             self._uow_factory, self.clock
         ).execute(

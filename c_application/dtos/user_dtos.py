@@ -32,6 +32,7 @@ class UserPrefsInputDTO(DTO):
     # ------------------------------------------------------------------
     timezone: str | None = None
     week_start: str | None = None  # monday | sunday
+    whole_weeks: bool | None = None  # the web app's days ahead
     working_hours_start: int | None = None
     working_hours_end: int | None = None
     work_days: str | None = None  # mon,tue,… or a range (mon-fri)
@@ -93,6 +94,7 @@ class UserPrefsOutputDTO(DTO):
     # ------------------------------------------------------------------
     timezone: str
     week_start: str  # monday | sunday
+    whole_weeks: bool  # the web app's days ahead
     working_hours_start: int
     working_hours_end: int
     work_days: str  # mon,tue,wed,thu,fri

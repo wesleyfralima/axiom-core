@@ -100,6 +100,7 @@ class UserMapper[D: UserOutputDTO]:
         return UserPrefsOutputDTO(
             timezone=prefs.timezone,
             week_start=prefs.week_start,
+            whole_weeks=prefs.whole_weeks,
             working_hours_start=prefs.working_hours_start,
             working_hours_end=prefs.working_hours_end,
             work_days=prefs.work_days,
