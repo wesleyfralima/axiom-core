@@ -17,6 +17,12 @@ from b_domain.events.other_events import ContextSwitchedEvent
 from b_domain.value_objects import UserId
 from b_domain.value_objects.enums import Priority
 from b_domain.value_objects.identifiers import ContextId
+from b_domain.value_objects.notices import (
+    ALL_NOTICES,
+    NoticeKind,
+    notices_text,
+    parse_notices,
+)
 from b_domain.value_objects.work_calendar import (
     DEFAULT_WORK_DAYS,
     parse_work_days,
@@ -92,6 +98,13 @@ class UserPrefs(ValueObject):
     daily_summary_enabled: bool = False
     daily_summary_time: str = "08:00"
 
+    # What the web app's phones and browsers are told with it closed, how much
+    # of it shows on a locked screen, and how many minutes the button on a
+    # task's puts it off. Not synced, as ``whole_weeks``
+    notices: str = ALL_NOTICES
+    notice_shows: Literal["title", "time", "nothing"] = "title"
+    notice_delay: int = 15
+
     # ------------------------------------------------------------------
     # General UI/System
     # ------------------------------------------------------------------
@@ -134,6 +147,11 @@ class UserPrefs(ValueObject):
     def work_weekdays(self) -> frozenset[int]:
         """``work_days`` as ``date.weekday()`` numbers (0 = Monday)."""
         return parse_work_days(self.work_days)
+
+    @property
+    def notice_kinds(self) -> frozenset[NoticeKind]:
+        """``notices`` as kinds."""
+        return parse_notices(self.notices)
 
     @property
     def skipped_holiday_names(self) -> frozenset[str]:
@@ -223,6 +241,14 @@ class UserPrefs(ValueObject):
                 concept="days ahead (0 to 366)", invalid_value=str(result["days_ahead"])
             )
 
+        if "notices" in result:
+            result["notices"] = notices_text(parse_notices(str(result["notices"])))
+        if "notice_delay" in result and not 1 <= int(result["notice_delay"]) <= 240:
+            raise InvalidValueError(
+                concept="notice delay (1 to 240 minutes)",
+                invalid_value=str(result["notice_delay"]),
+            )
+
         if "work_days" in result:
             result["work_days"] = work_days_text(
                 parse_work_days(str(result["work_days"]))
@@ -300,6 +326,7 @@ def _region_text(text: str) -> str:
 _CHOICES: dict[str, tuple[str, ...]] = {
     "week_start": ("monday", "sunday"),
     "theme": ("light", "dark", "system"),
+    "notice_shows": ("title", "time", "nothing"),
 }
 
 

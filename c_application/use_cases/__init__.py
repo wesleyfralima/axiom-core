@@ -19,6 +19,7 @@ from .task.fit_in import FitInUseCase
 from .task.get import GetTaskUseCase
 from .task.history import GetTaskHistoryUseCase
 from .task.list import ListTasksUseCase
+from .task.notices import NoticesUseCase
 from .task.plan_rest import PlanRestUseCase
 from .task.reopen import ReopenTaskUseCase
 from .task.report import ReportUseCase
@@ -51,6 +52,7 @@ __all__ = [
     "ListContextsUseCase",
     "ListTasksUseCase",
     "LoginUseCase",
+    "NoticesUseCase",
     "PauseTaskUseCase",
     "PlanRestUseCase",
     "RegisterUserUseCase",

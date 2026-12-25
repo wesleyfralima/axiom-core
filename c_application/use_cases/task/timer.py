@@ -202,7 +202,7 @@ async def running_timer(
     user: User | None = await uow.users.get_by_id(user_id)
     prefs: UserPrefs = prefs_of(uow, user)
     since: datetime = _aware(entry.start_time)
-    end: datetime = _day_end_after(since, prefs)
+    end: datetime = day_end_after(since, prefs)
     forgotten: bool = now > end
     last: datetime | None = None
     if forgotten:
@@ -264,7 +264,7 @@ async def paused_timer(
     )
 
 
-def _day_end_after(since: datetime, prefs: UserPrefs) -> datetime:
+def day_end_after(since: datetime, prefs: UserPrefs) -> datetime:
     """The end of the productive day a moment falls in (or the next one, when
     it falls between two): ``day_start`` plus the day's length — past
     midnight when ``day_end`` is."""

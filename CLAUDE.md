@@ -170,6 +170,10 @@ simulator: `python -m d_fake_infra`).
   left at the end of the day goes, `even_out.py` what moves from a full day
   to a lighter one, `fit_in.py` the first free time today for one with none.
   They only propose: the interface does it with the use cases there are.
+- **What to tell with the app closed:** `notices.py`, for whoever sends
+  notices (axiom-web): asked between two moments, it says whose came — each
+  with a key (`b_domain/value_objects/notices.py`), to be told once — and,
+  of those told, which are not so any more. The words are the interface's.
 - **The review:** `review.py`, on the report — the last whole week (hourly
   occurrences not counted as tasks done), the one before, the habits (what
   repeats at least weekly; a skip does not break "in a row"), and what is
@@ -412,9 +416,12 @@ there too.
   (0.52.0–0.56.0, the same backlog); saved views follow a context's new name
   (0.57.0); everything a user has, as plain data (`ExportUseCase`, 0.58.0),
   and an account deleted for good (`DeleteAccountUseCase`, 0.59.0); its
-  password changed (0.60.0); the days ahead in whole weeks (0.61.0).
+  password changed (0.60.0); the days ahead in whole weeks (0.61.0); a hard
+  deadline before its time on the clock, a streak one skip does not break
+  (0.62.0); what is worth telling with the app closed (`NoticesUseCase`,
+  0.63.0, product Backlog 11).
   Backlog 01 only lacks the rest of Part 5 (showcase).
-- 1101 tests passing; **`make check` green**: mypy at zero (packages and
-  tests), ruff with `B`/`RUF`, coverage 90.1% over an 88.5% floor.
+- 1132 tests passing; **`make check` green**: mypy at zero (packages and
+  tests), ruff with `B`/`RUF`, coverage 90.3% over an 88.5% floor.
 - CI (`.github/workflows/ci.yml`) runs `make check` on `master` and on PRs;
   the repository is on GitHub since 2026-09-26.

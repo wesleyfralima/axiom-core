@@ -94,7 +94,9 @@ class WebSessionUseCase(_WebSessionUseCase[ServerTokenInputDTO, WebSessionOutput
             SessionEndedError: If it was not used for too long.
         """
         session: SyncDevice = await self._session(request.token)
-        return WebSessionOutputDTO(account_id=str(session.account_id))
+        return WebSessionOutputDTO(
+            account_id=str(session.account_id), session_id=str(session.device_id)
+        )
 
 
 class WebAccountUseCase(_WebSessionUseCase[ServerTokenInputDTO, WebAccountOutputDTO]):
