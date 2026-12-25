@@ -6,6 +6,13 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.64.0] — 2026-12-25
+
+### Added
+
+- `ReportRequest.hourly_apart`: the report's totals without the occurrences of
+  the hourly series, which stay in their own part, as the review counts them.
+
 ## [0.63.0] — 2026-12-25
 
 Product Backlog 11.

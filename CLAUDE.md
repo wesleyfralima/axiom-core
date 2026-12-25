@@ -153,7 +153,8 @@ simulator: `python -m d_fake_infra`).
   `snoozed_from`, else the due date it closed with — and the slots between
   one and the next follow the earlier one's rule; one outcome per slot,
   the best: on time, late, skipped, missed, pending today); hourly series
-  apart (`HourlySeriesDTO`, done of the day's slots due).
+  apart (`HourlySeriesDTO`, done of the day's slots due). `hourly_apart`
+  leaves the hourly occurrences out of the totals, as the review does.
 - **The commitment limit:** `c_application/use_cases/task/capacity.py` —
   a day's capacity is the productive day (`day_start`–`day_end`) minus
   `day_margin`; today, the clock. **A subtask counts on its own day; its
