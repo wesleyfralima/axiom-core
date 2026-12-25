@@ -126,6 +126,7 @@ class UserMapper[D: UserOutputDTO]:
             notices=prefs.notices,
             notice_shows=prefs.notice_shows,
             notice_delay=prefs.notice_delay,
+            notice_before=prefs.notice_before,
             auto_create_next_recurrence=prefs.auto_create_next_recurrence,
             days_ahead=prefs.days_ahead,
             language=prefs.language,

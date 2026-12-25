@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass, field, fields, replace
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Any, ClassVar, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -19,8 +19,11 @@ from b_domain.value_objects.enums import Priority
 from b_domain.value_objects.identifiers import ContextId
 from b_domain.value_objects.notices import (
     ALL_NOTICES,
+    USUAL_LEADS,
     NoticeKind,
+    leads_text,
     notices_text,
+    parse_leads,
     parse_notices,
 )
 from b_domain.value_objects.work_calendar import (
@@ -99,11 +102,13 @@ class UserPrefs(ValueObject):
     daily_summary_time: str = "08:00"
 
     # What the web app's phones and browsers are told with it closed, how much
-    # of it shows on a locked screen, and how many minutes the button on a
-    # task's puts it off. Not synced, as ``whole_weeks``
+    # of it shows on a locked screen, how many minutes the button on a task's
+    # puts it off, and how many before it starts it is told ("1440,10": twice).
+    # Not synced, as ``whole_weeks``
     notices: str = ALL_NOTICES
     notice_shows: Literal["title", "time", "nothing"] = "title"
     notice_delay: int = 15
+    notice_before: str = USUAL_LEADS
 
     # ------------------------------------------------------------------
     # General UI/System
@@ -152,6 +157,11 @@ class UserPrefs(ValueObject):
     def notice_kinds(self) -> frozenset[NoticeKind]:
         """``notices`` as kinds."""
         return parse_notices(self.notices)
+
+    @property
+    def notice_leads(self) -> tuple[timedelta, ...]:
+        """``notice_before`` as times, the longest first."""
+        return tuple(timedelta(minutes=m) for m in parse_leads(self.notice_before))
 
     @property
     def skipped_holiday_names(self) -> frozenset[str]:
@@ -247,6 +257,11 @@ class UserPrefs(ValueObject):
             raise InvalidValueError(
                 concept="notice delay (1 to 240 minutes)",
                 invalid_value=str(result["notice_delay"]),
+            )
+
+        if "notice_before" in result:
+            result["notice_before"] = leads_text(
+                parse_leads(str(result["notice_before"]))
             )
 
         if "work_days" in result:

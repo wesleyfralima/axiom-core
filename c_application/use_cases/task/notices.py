@@ -3,10 +3,12 @@
 Whoever sends notices asks, every so often, for those whose moment came since
 the last time. The moments:
 
-- **a task with a time**, ``TASK_NOTICE`` before it takes its place on the
-  clock (a hard deadline: before its estimate), whatever the hour. A series
-  whose occurrence was left open is still told for the next ones, three at
-  most: after that it is not being followed;
+- **a task with a time**, before it takes its place on the clock (a hard
+  deadline: before its estimate), whatever the hour: as long before as the
+  user chose, and as many times. One that repeats is not told further ahead
+  than it comes again (every day: not a day before). A series whose occurrence
+  was left open is still told for the next ones, three at most: after that it
+  is not being followed;
 - **a timer** still running at the end of the day it started in (as part of
   the day's end, when that is told too);
 - **the morning**, at the start of the day: what it holds, the late ones
@@ -19,13 +21,14 @@ On a day off only the first two: there is no day to begin or to close.
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
+from itertools import pairwise
 
 from a_core import DTO
 from b_domain.entities import Task, TimeEntry
 from b_domain.ports.unit_of_work import UnitOfWork
 from b_domain.ports.use_case import UseCase
 from b_domain.value_objects import UserId
-from b_domain.value_objects.notices import TASK_NOTICE, NoticeKey, NoticeKind
+from b_domain.value_objects.notices import NoticeKey, NoticeKind
 from c_application.dtos.task_dtos import TaskOutputDTO
 from c_application.use_cases.task.agenda import day_off
 from c_application.use_cases.task.capacity import day_load
@@ -76,12 +79,14 @@ class TaskNoticeDTO(NoticeDTO):
         by (datetime | None): When it has to be done, for a hard deadline.
         coming (bool): It is an occurrence that does not exist yet: ``task``
             is the one before it, still open.
+        days_ahead (int): How many days from now it starts (0: today).
     """
 
     task: TaskOutputDTO
     starts: datetime
     by: datetime | None = None
     coming: bool = False
+    days_ahead: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -232,7 +237,7 @@ class _Teller:
                 task.due_date.value,
                 *task.upcoming_occurrences(
                     task.due_date.materialize(),
-                    self.now + timedelta(days=2),
+                    self.now + self.day.prefs.notice_leads[0] + timedelta(days=2),
                     limit=_FOLLOWED,
                 ),
             ]
@@ -251,29 +256,57 @@ class _Teller:
         if self.day.due_with_parent(task) or self._is_running(str(task.id)):
             return
         for start in self._starts(task):
-            at: datetime = start.at - TASK_NOTICE
             # Until it is late
             until: datetime = (
                 start.due
                 if task.strict_due
                 else start.at + timedelta(minutes=task.estimated_duration_minutes)
             )
-            # Whoever changed it since then was looking at it
-            if self._is_now(at, until) and _aware(task.updated_at) <= at:
-                key = NoticeKey(
-                    kind=NoticeKind.TASK, of=str(task.id), at=start.at.astimezone(UTC)
-                )
-                yield (
-                    at,
-                    TaskNoticeDTO(
-                        key=str(key),
-                        until=until,
-                        task=self.day.output(task),
-                        starts=start.at,
-                        by=start.due if task.strict_due else None,
-                        coming=start.coming,
-                    ),
-                )
+            come: list[timedelta] = [
+                lead
+                for lead in self.day.prefs.notice_leads
+                if self._is_now(start.at - lead, until)
+                # Whoever changed it since then was looking at it
+                and _aware(task.updated_at) <= start.at - lead
+            ]
+            # Of two that came together, after a while down, the last
+            if not come or not self._is_worth(task, come[-1]):
+                continue
+            key = NoticeKey(
+                kind=NoticeKind.TASK,
+                of=str(task.id),
+                at=start.at.astimezone(UTC),
+                before=int(come[-1].total_seconds() // 60),
+            )
+            today: date = self.now.astimezone(self.day.zone).date()
+            yield (
+                start.at - come[-1],
+                TaskNoticeDTO(
+                    key=str(key),
+                    until=until,
+                    task=self.day.output(task),
+                    starts=start.at,
+                    by=start.due if task.strict_due else None,
+                    coming=start.coming,
+                    days_ahead=(start.at.date() - today).days,
+                ),
+            )
+
+    def _is_worth(self, task: Task, lead: timedelta) -> bool:
+        """Whether a task is told that long before: one that repeats, not
+        further ahead than it comes again."""
+        assert task.due_date is not None
+        first: datetime = task.due_date.materialize()
+        times: list[datetime] = [
+            self.day.wall_of(value)
+            for value in [
+                task.due_date.value,
+                *task.upcoming_occurrences(
+                    first, first, _FOLLOWED, include_sub_daily=True, at_least=_FOLLOWED
+                ),
+            ]
+        ]
+        return all(lead < after - before for before, after in pairwise(times))
 
     async def _timer(self) -> TimerNoticeDTO | None:
         if self.entry is None:
