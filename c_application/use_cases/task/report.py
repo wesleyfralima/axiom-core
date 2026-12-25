@@ -61,12 +61,15 @@ class ReportRequest(DTO):
     ``period``: "week" (this week, from the user's week_start), "month" (this
     month); otherwise ``start``/``end`` (dates as typed; ``end`` defaults to
     today and never goes past it); with none of them, the last 7 days.
+    ``hourly_apart``: the occurrences of an hourly series are only counted in
+    their own part (``hourly``), as in the review.
     """
 
     user_id: str
     period: str | None = None
     start: DateInput | None = None
     end: DateInput | None = None
+    hourly_apart: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -364,6 +367,11 @@ class ReportUseCase(UseCase[ReportRequest, ReportOutputDTO]):
 
         # The hourly series by what repeats in them now, listed or not
         within_day: set[TaskId | None] = _hourly_series(in_series)
+        if request.hourly_apart:
+            ended, completions, creations = (
+                [e for e in those if tasks[e.task_id].series_id not in within_day]
+                for those in (ended, completions, creations)
+            )
         on_time = late = no_due = 0
         late_by_day: Counter[date] = Counter()
         hourly_by_day: Counter[date] = Counter()

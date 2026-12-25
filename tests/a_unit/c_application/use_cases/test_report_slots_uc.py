@@ -417,6 +417,39 @@ async def test_an_hourly_series_is_counted_apart(
     assert hourly.rate == 0.5
 
 
+async def test_the_totals_can_leave_the_hourly_ones_out(
+    use_case_context: UseCaseDeps, user: User, fake_uow_factory: FakeUowFactory
+) -> None:
+    deps = use_case_context
+    water = await _daily(
+        deps,
+        user,
+        "Water",
+        "2026-03-05 06:00",
+        frequency=RecurrenceInterval.HOURLY,
+        interval=2,
+    )
+    await _close(deps, fake_uow_factory, user, water.id, at="2026-03-05 06:05")
+    eight = await _open_one(fake_uow_factory, water.id)
+    await _close(deps, fake_uow_factory, user, str(eight.id), skip=True)
+    bill = await _create(deps, user, title="Bill", due_date="2026-03-05 10:00")
+    await _close(deps, fake_uow_factory, user, bill.id, at="2026-03-05 09:00")
+
+    async def week(hourly_apart: bool) -> ReportOutputDTO:
+        return await ReportUseCase(**deps).execute(
+            ReportRequest(
+                user_id=str(user.id), period="week", hourly_apart=hourly_apart
+            )
+        )
+
+    whole, apart = await week(False), await week(True)
+
+    assert (whole.done, whole.cancelled, whole.days[-1].done) == (2, 1, 2)
+    assert (apart.done, apart.cancelled, apart.days[-1].done) == (1, 0, 1)
+    assert [c.count for c in apart.by_context] == [1]
+    assert apart.hourly == whole.hourly
+
+
 # --- The totals, once per task -------------------------------------------------------
 
 
