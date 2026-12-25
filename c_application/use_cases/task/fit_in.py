@@ -14,7 +14,9 @@ from a_core import DTO
 from b_domain.entities import Task
 from b_domain.ports.use_case import UseCase
 from b_domain.value_objects import UserId
+from b_domain.value_objects.dates import start_of
 from c_application.use_cases.task.agenda import Agenda, collect_agenda
+from c_application.use_cases.task.capacity import here_minutes
 from c_application.utils.task_utils import find_task
 
 QUARTER: int = 15
@@ -54,11 +56,8 @@ class FitInUseCase(UseCase[FitInRequest, FitInOutputDTO]):
             task: Task = await find_task(uow, request.task_id_prefix, user_id)
             agenda: Agenda = await collect_agenda(uow, user_id, self.clock.now(), 1)
             base = agenda.base
-            busy: list[tuple[datetime, datetime]] = [
-                (
-                    t.begins(wall),
-                    t.begins(wall) + timedelta(minutes=t.estimated_duration_minutes),
-                )
+            taken: list[tuple[datetime, Task]] = [
+                (wall, t)
                 for wall, t in [
                     *((base.wall(t), t) for t in agenda.days[0].tasks),
                     *((base.wall(t), t) for t in base.done if t.due_date is not None),
@@ -68,12 +67,18 @@ class FitInUseCase(UseCase[FitInRequest, FitInOutputDTO]):
                 and wall.date() == base.today
                 and agenda.has_time(wall)
             ]
+            # A parent takes only what its subtasks on other days do not
+            busy: list[tuple[datetime, datetime]] = []
+            for wall, t in taken:
+                long: int = await here_minutes(uow, t)
+                begins: datetime = start_of(wall, long, t.strict_due)
+                busy.append((begins, begins + timedelta(minutes=long)))
+            length = timedelta(minutes=await here_minutes(uow, task))
 
         opens: datetime = datetime.combine(
             base.today, time.fromisoformat(base.prefs.day_start)
         )
         ends: datetime = opens + timedelta(minutes=base.prefs.day_minutes)
-        length = timedelta(minutes=task.estimated_duration_minutes)
         at: datetime = _quarter(max(base.wall_of(base.now), opens))
         for begins, over in sorted(busy):
             if over <= at:

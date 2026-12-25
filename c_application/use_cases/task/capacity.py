@@ -98,6 +98,32 @@ async def own_part(
     return last.estimated_duration_minutes if last is not None else 0
 
 
+def here_part(task: Task, subs: list[Task], own: int | None) -> int | None:
+    """How much of a parent's estimate its own place on the calendar takes:
+    its own part and the subtasks due with it, open or done — those on other
+    days take theirs there. None for a task with no subtasks: all of it."""
+    if own is None:
+        return None
+    along: int = sum(
+        s.estimated_duration_minutes
+        for s in subs
+        if s.due_date is not None
+        and task.due_date is not None
+        and s.due_date.value == task.due_date.value
+        and s.status != TaskStatus.CANCELLED
+    )
+    return min(own + along, task.estimated_duration_minutes)
+
+
+async def here_minutes(uow: UnitOfWork, task: Task) -> int:
+    """How long ``task``'s place on the calendar is (``here_part``)."""
+    if task.parent_id is not None:
+        return task.estimated_duration_minutes
+    subs: list[Task] = await uow.tasks.get_subtasks(task.id, limit=10_000)
+    here: int | None = here_part(task, subs, await own_part(uow, task, subs))
+    return task.estimated_duration_minutes if here is None else here
+
+
 async def with_parts(
     uow: UnitOfWork, task: Task, output: TaskOutputDTO
 ) -> TaskOutputDTO:
@@ -109,9 +135,11 @@ async def with_parts(
     subs: list[Task] = await uow.tasks.get_subtasks(task.id, limit=10_000)
     if not subs:
         return output
+    own: int | None = await own_part(uow, task, subs)
     return replace(
         output,
-        own_minutes=await own_part(uow, task, subs),
+        own_minutes=own,
+        here_minutes=here_part(task, subs, own),
         open_subtasks=sum(1 for s in subs if not s.status.is_closed),
         all_subtasks=len(subs),
     )

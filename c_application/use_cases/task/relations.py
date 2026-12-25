@@ -29,7 +29,7 @@ from b_domain.value_objects import TaskId, TaskStatus, UserId
 from b_domain.value_objects.dates import DueDate
 from b_domain.value_objects.task_history import TaskAction, TaskHistoryEntry
 from c_application.dtos.task_dtos import TaskLinkDTO
-from c_application.use_cases.task.capacity import own_part
+from c_application.use_cases.task.capacity import here_part, own_part
 
 
 def is_open(task: Task | None) -> bool:
@@ -266,10 +266,12 @@ async def relations_of(uow: UnitOfWork, task: Task, user_id: UserId) -> dict[str
         for t in await uow.tasks.find_tasks_blocked_by(task.id)
         if t.user_id == user_id and t.deleted_at is None
     ]
+    own: int | None = await own_part(uow, task, children)
     return {
         "parent": link(parent) if parent else None,
         "subtasks": [link(t) for t in children],
-        "own_minutes": await own_part(uow, task, children),
+        "own_minutes": own,
+        "here_minutes": here_part(task, children, own),
         "open_subtasks": sum(1 for t in below if is_open(t)),
         "all_subtasks": len(below),
         "waits_on": [link(t) for t in waits_on],

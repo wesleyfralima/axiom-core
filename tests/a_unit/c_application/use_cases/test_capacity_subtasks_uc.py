@@ -37,6 +37,7 @@ from c_application.use_cases import (
     CompleteTaskUseCase,
     CreateTaskUseCase,
     DeleteTaskUseCase,
+    FitInUseCase,
     GetTaskUseCase,
     ReopenTaskUseCase,
     TodayUseCase,
@@ -45,6 +46,7 @@ from c_application.use_cases import (
 )
 from c_application.use_cases.task.capacity import day_load
 from c_application.use_cases.task.delete import DeleteTaskInputDTO
+from c_application.use_cases.task.fit_in import FitInRequest
 from c_application.use_cases.task.today import TodayRequest
 from c_application.use_cases.task.wrap import WrapRequest
 from tests.conftest import FakeClock, FakeUowFactory, UseCaseDeps
@@ -502,6 +504,8 @@ async def test_the_card_shows_the_own_part(
     )
 
     assert (card.own_minutes, card.estimated_minutes) == (90, 360)
+    # None of them is due with it: its place on the calendar is its own part
+    assert card.here_minutes == 90
     assert hotel.own_minutes is None  # a subtask: all of it is its own
 
 
@@ -536,7 +540,9 @@ async def test_today_and_wrap_show_a_parents_part(
     shown = {t.title: t for t in day.today}
     assert (shown["Party"].own_minutes, shown["Party"].estimated_minutes) == (30, 90)
     assert (shown["Party"].open_subtasks, shown["Party"].all_subtasks) == (1, 2)
-    assert shown["Music"].own_minutes is None
+    # The cake, done, and the music are due with it: its place is whole
+    assert shown["Party"].here_minutes == 90
+    assert shown["Music"].own_minutes is None and shown["Music"].here_minutes is None
     assert shown["Alone"].own_minutes is None and shown["Alone"].all_subtasks == 0
     # The load counts the parts: 30 + the music's 30 + 20
     assert day.load is not None and day.load.planned_minutes == 80
@@ -547,3 +553,23 @@ async def test_today_and_wrap_show_a_parents_part(
     )
     [left] = [i.task for i in wrap.left if i.task.title == "Party"]
     assert (left.own_minutes, left.open_subtasks) == (30, 1)
+
+
+async def test_a_task_fits_in_what_its_subtasks_leave_it(
+    use_case_context: UseCaseDeps, user: User, fake_clock: FakeClock
+) -> None:
+    """A parent with subtasks on other days takes, on its own, its part."""
+    trip = await _trip(use_case_context, user, planned=360)
+    alone = await _create(use_case_context, user, "Alone", estimated_minutes=360)
+    fake_clock.set_time(datetime(2026, 3, 5, 18, tzinfo=UTC))
+
+    async def fits(task: TaskOutputDTO) -> bool:
+        found = await FitInUseCase(**use_case_context).execute(
+            FitInRequest(user_id=str(user.id), task_id_prefix=task.id)
+        )
+        return found.at is not None
+
+    # 6h do not fit in what is left of the day; the 1h30 of its own do
+    assert not await fits(alone)
+    assert await fits(trip["trip"])
+    assert await fits(trip["hotel"])

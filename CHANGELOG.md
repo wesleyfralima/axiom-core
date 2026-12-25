@@ -6,6 +6,19 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.65.0] — 2026-12-25
+
+### Added
+
+- `TaskOutputDTO.here_minutes`: how long the place of a parent on the calendar
+  is — its own part and the subtasks due with it; those on other days take
+  theirs there.
+
+### Fixed
+
+- Fitting a task into today counted a parent whole, with the subtasks it has on
+  other days: it could find no room for one that had it, and none beside one.
+
 ## [0.64.0] — 2026-12-25
 
 ### Added
