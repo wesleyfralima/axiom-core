@@ -300,6 +300,13 @@ def same_due(one: DueDate | None, other: DueDate | None) -> bool:
     return one.materialize() == other.materialize()
 
 
+def _alike(one: DueDate | None, other: DueDate | None) -> bool:
+    """The same instant, read the same way (floating or fixed)."""
+    return same_due(one, other) and (
+        one is None or other is None or one.is_floating == other.is_floating
+    )
+
+
 def due_text(due: DueDate | None) -> str | None:
     """A due date as the history writes it."""
     return due.value.isoformat() if due else None
@@ -492,7 +499,7 @@ async def pull_subtasks(
     Returns:
         list[str]: What changed, to tell the user.
     """
-    moved: bool = not same_due(old_due, parent.due_date)
+    moved: bool = not _alike(old_due, parent.due_date)
     notes: list[str] = []
     for sub in await uow.tasks.get_subtasks(parent.id, limit=10_000):
         if not is_open(sub):
@@ -502,7 +509,7 @@ async def pull_subtasks(
         due: DueDate | None = sub.due_date
         if (moved and same_due(due, old_due)) or later_than(due, parent.due_date):
             due = parent.due_date
-        if not same_due(due, sub.due_date):
+        if not _alike(due, sub.due_date):
             changes["due"] = (due_text(sub.due_date), due_text(due))
             sub.set_due(now, due)
         if sub.priority > parent.priority:

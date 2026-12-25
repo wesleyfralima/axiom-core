@@ -32,7 +32,7 @@ class GetTaskHistoryUseCase(UseCase[TaskHistoryRequest, TaskHistoryOutputDTO]):
         )
         async with self.uow as uow:
             task: Task = await find_task(uow, request.task_id_prefix, user_id)
-            ids: list[TaskId] = [task.id]
+            spans: dict[TaskId, Task] = {task.id: task}
             if request.series and task.series_id is not None:
                 members: list[Task] = await uow.tasks.list(
                     TaskFilter(
@@ -42,14 +42,18 @@ class GetTaskHistoryUseCase(UseCase[TaskHistoryRequest, TaskHistoryOutputDTO]):
                         limit=10_000,
                     )
                 )
-                ids = [m.id for m in members] or ids
+                spans |= {m.id: m for m in members}
             entries: list[TaskHistoryEntry] = await uow.task_history.list_for_tasks(
-                ids, user_id
+                list(spans), user_id
             )
 
         return TaskHistoryOutputDTO(
             task_id=str(task.id),
             title=str(task.title),
-            entries=[history_entry_to_dto(entry) for entry in entries],
-            series_size=len(ids),
+            entries=[
+                history_entry_to_dto(entry, due.value if due else None)
+                for entry in entries
+                for due in [spans[entry.task_id].due_date]
+            ],
+            series_size=len(spans),
         )

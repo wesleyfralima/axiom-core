@@ -233,6 +233,11 @@ class UpdateTaskUseCase(UseCase[UpdateTaskInputDTO, TaskOutputDTO]):
                 task.update_due_date(
                     now, new_due, is_floating=is_floating, tz_name=tz_name
                 )
+                task.align_rule(prefs.timezone)
+            elif request.is_floating is not None:
+                task.read_due_as(
+                    now, is_floating=request.is_floating, zone=prefs.timezone
+                )
 
             repeated: bool = task.recurrence is not None
             caught_up: bool = (

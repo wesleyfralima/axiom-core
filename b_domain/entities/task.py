@@ -24,6 +24,7 @@ from b_domain.events.task_events import (
 from b_domain.exceptions.recurrence import NotRecurringTaskError
 from b_domain.value_objects import Description, Priority, TaskId, TaskStatus, Title
 from b_domain.value_objects.dates import (
+    AxiomDate,
     DueDate,
     build_axiom_date,
     deadline_of,
@@ -872,6 +873,43 @@ class Task(Entity):
         self.due_date = DueDate.from_params(new_dt, is_floating, effective_tz)
         self._touch(now)
 
+    def read_due_as(self, now: datetime, *, is_floating: bool, zone: str) -> None:
+        """Read the due date the other way: ``is_floating``, the same hour
+        wherever the user is; else the instant it is now in ``zone``. The hour
+        on the clock there does not change."""
+        if self.due_date is None or self.due_date.is_floating == is_floating:
+            return
+        self.due_date = DueDate.from_params(
+            _wall_in(self.due_date, zone), is_floating, zone
+        )
+        self.align_rule(zone)
+        self._touch(now)
+
+    def align_rule(self, zone: str) -> None:
+        """The rule reads its dates as the due date is read: both floating or
+        both fixed, at the same hour in ``zone``."""
+        rule, due = self.recurrence, self.due_date
+        if (
+            rule is None
+            or due is None
+            or rule.start_date.is_floating == due.is_floating
+        ):
+            return
+        start, end = rule.start_date, rule.end_date
+        self.recurrence = replace(
+            rule,
+            start_date=build_axiom_date(
+                _wall_in(start, zone), is_floating=due.is_floating, tz=zone
+            ),
+            end_date=(
+                build_axiom_date(
+                    _wall_in(end, zone), is_floating=due.is_floating, tz=zone
+                )
+                if end is not None
+                else None
+            ),
+        )
+
     def set_due(self, now: datetime, due: DueDate | None) -> None:
         """Take a due date as it is (a subtask's, from its parent)."""
         self.due_date = due
@@ -1425,6 +1463,14 @@ class Task(Entity):
             False otherwise.
         """
         return self.calendar_event_id is not None
+
+
+def _wall_in(moment: AxiomDate, zone: str) -> datetime:
+    """The hour a date shows: a floating one its own, a fixed one the one on
+    the clock in ``zone``."""
+    if moment.is_floating:
+        return moment.value
+    return moment.materialize(zone).replace(tzinfo=None)
 
 
 def _instant(value: str | None) -> datetime | None:
