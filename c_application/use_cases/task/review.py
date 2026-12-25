@@ -74,8 +74,8 @@ class HabitDTO(DTO):
             time of it was.
         done (int): Days done.
         missed (int): Days missed.
-        in_a_row (int): Done in a row up to now; a skipped one does not
-            break it (0 for an hourly one).
+        in_a_row (int): Done in a row up to now; one skipped alone does not
+            break it, two in a row do (0 for an hourly one).
         hourly (bool): Whether it repeats within the day.
     """
 
@@ -229,7 +229,7 @@ def _habit(series: SeriesReportDTO) -> HabitDTO:
         days=days,
         done=days.count(DONE),
         missed=days.count(MISSED),
-        in_a_row=series.in_a_row,
+        in_a_row=series.streak,
     )
 
 

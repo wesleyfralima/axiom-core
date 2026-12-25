@@ -7,7 +7,7 @@ import pytest
 
 from b_domain.entities import Task
 from b_domain.value_objects import Title, UserId
-from b_domain.value_objects.dates import deadline_of
+from b_domain.value_objects.dates import deadline_of, start_of
 
 pytestmark = pytest.mark.unit
 
@@ -39,6 +39,23 @@ def test_deadline_of(
     due: datetime, estimate: int, strict: bool, expected: datetime
 ) -> None:
     assert deadline_of(due, estimate, strict) == expected
+
+
+@pytest.mark.parametrize(
+    ("due", "estimate", "strict", "expected"),
+    [
+        # A block starts at its due date
+        (EIGHT, 120, False, EIGHT),
+        # A hard deadline: to end there
+        (EIGHT, 120, True, datetime(2026, 3, 5, 6, 0)),
+        # Never the day before
+        (datetime(2026, 3, 5, 0, 30), 120, True, datetime(2026, 3, 5)),
+    ],
+)
+def test_start_of(
+    due: datetime, estimate: int, strict: bool, expected: datetime
+) -> None:
+    assert start_of(due, estimate, strict) == expected
 
 
 def _task(

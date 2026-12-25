@@ -369,6 +369,23 @@ async def test_a_taken_time_goes_to_the_next_free_slot(
     }
 
 
+async def test_a_hard_deadline_takes_the_time_before_it(
+    use_case_context: UseCaseDeps, user: User
+) -> None:
+    """Paid by 15:00: from 14:00 on, in the plan as in what is taken."""
+    deps = use_case_context
+    await add(deps, user, "Bill", "tomorrow 15:00", 60, strict_due=True)
+    await add(deps, user, "Call", "today 14:00", 30)
+    await add(deps, user, "Form", "today 13:00", 60, strict_due=True)
+
+    out = await plan(deps, user)
+
+    assert {p.task.title: (p.day, p.at, p.reason) for p in out.left} == {
+        "Form": (on(22), time(12, 0), R.SAME_TIME),
+        "Call": (on(22), time(15, 0), R.FREE_SLOT),
+    }
+
+
 async def test_a_day_off_and_a_full_day_are_passed_over(
     use_case_context: UseCaseDeps, user: User, fake_clock: FakeClock
 ) -> None:
@@ -488,6 +505,9 @@ async def test_a_task_with_no_time_fits_in_the_day(
         FitInRequest(user_id=str(user.id), task_id_prefix=gym.id)
     )
     assert moved.at == datetime(2026, 12, 21, 10, 30)
+    await add(deps, user, "Bill", "today 11:30", 60, strict_due=True)
+    # From 10:30 on, to be ready by 11:30
+    assert await fits(15) == "11:30"
     assert await fits(240) == "14:00"
     assert await fits(241) is None
     assert await fits(15, "17:50") is None

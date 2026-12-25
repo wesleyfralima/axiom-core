@@ -57,6 +57,26 @@ def deadline_of(due: datetime, estimate_minutes: int, strict: bool) -> datetime:
     return min(due + timedelta(minutes=estimate_minutes), max(due, end_of_day))
 
 
+def start_of(due: datetime, estimate_minutes: int, strict: bool) -> datetime:
+    """When a task due at ``due`` takes its place on the clock.
+
+    The due date itself; for a hard deadline (``strict``), its estimate
+    before it, to end there — never before the start of that day.
+
+    Args:
+        due (datetime): The due date, as wall-clock time.
+        estimate_minutes (int): How long the task is expected to take.
+        strict (bool): The due date is a hard deadline.
+
+    Returns:
+        datetime: When to start it.
+    """
+    if not strict:
+        return due
+    midnight: datetime = due.replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(due - timedelta(minutes=estimate_minutes), midnight)
+
+
 class DateKind(StrEnum):
     """
     Define the semantic nature of a date.

@@ -210,11 +210,10 @@ class _Planner:
             at = self._free(day, minutes, None)
             reason = PlanReason.PUT_OFF
         elif self._agenda.has_time(wall):
-            at = self._free(day, minutes, wall.time())
+            own: time = task.begins(wall).time()
+            at = self._free(day, minutes, own)
             if at is not None:
-                reason = (
-                    PlanReason.SAME_TIME if at == wall.time() else PlanReason.FREE_SLOT
-                )
+                reason = PlanReason.SAME_TIME if at == own else PlanReason.FREE_SLOT
         if day is not self._target:
             reason = PlanReason.DAY_FULL
         return _Place(day=day.day, at=at, reason=reason)
@@ -246,13 +245,13 @@ class _Planner:
             on: list[tuple[datetime, Task]] = [
                 (self._base.wall(t), t) for t in day.tasks
             ] + day.coming
-            self._taken[day.day] = [
-                (
-                    self._since_start(wall.time()),
-                    self._since_start(wall.time()) + t.estimated_duration_minutes,
-                )
+            starts: list[tuple[int, Task]] = [
+                (self._since_start(t.begins(wall).time()), t)
                 for wall, t in on
                 if self._agenda.has_time(wall)
+            ]
+            self._taken[day.day] = [
+                (at, at + t.estimated_duration_minutes) for at, t in starts
             ]
         return self._taken[day.day]
 
