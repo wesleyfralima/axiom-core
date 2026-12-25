@@ -113,6 +113,8 @@ class UpdateTaskInputDTO(DTO):
     # Due date: as in CreateTaskInputDTO; remove_due_date clears it
     due_date: DateInput | None = None
     remove_due_date: bool = False
+    # Floating (the same hour wherever the user is) or fixed (an instant);
+    # alone, the due date it has keeps its hour and is read the other way
     is_floating: bool | None = None
     timezone: str | None = None
     # Whether the due date is a hard deadline (None: as it is)
@@ -220,6 +222,9 @@ class TaskOutputDTO(DTO):
     # calendar is
     here_minutes: int | None = None
     due_date: datetime | None = None
+    # The due date is an instant, the same one in every time zone (else the
+    # same hour, wherever the user is)
+    is_fixed: bool = False
     is_overdue: bool = False
 
     # Recurrence and scheduling
@@ -496,6 +501,9 @@ class TaskHistoryEntryDTO(DTO):
             archived or deleted.
         changes (list[FieldChangeDTO]): For an edit, what changed.
         note (str | None): Anything else worth saying.
+        task_id (str | None): The task it happened to: in a series' history,
+            one of its occurrences.
+        due_date (datetime | None): When that one is due now.
     """
 
     occurred_at: datetime
@@ -503,6 +511,7 @@ class TaskHistoryEntryDTO(DTO):
     changes: list[FieldChangeDTO] = field(default_factory=list)
     note: str | None = None
     task_id: str | None = None
+    due_date: datetime | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

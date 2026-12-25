@@ -32,3 +32,4 @@ Workflow (branch, commit, version, changelog) lives only in
 | --- | --- |
 | [backlog-01.md](backlog-01.md) | Restart (opened on 2026-09-24): consolidate the WIP, get `make check` green, fix the bugs found in the survey and present the repo as a showcase |
 | [backlog-02.md](backlog-02.md) | Axiom Flow reaches the application: use cases that connect FlowEngine, TaskLanguageEngine and learning to the rest of the system |
+| [fixed-recurring-in-utc.md](fixed-recurring-in-utc.md) | A fixed task that repeats has its days worked out in UTC: "every Monday at 23:00" can fall on another day (found on 2026-12-25) |

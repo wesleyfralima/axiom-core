@@ -52,6 +52,7 @@ class TaskMapper:
             due_date=task.due_date.value if task.due_date else None,
             is_overdue=task.is_overdue(now, parent),
             strict_due=task.strict_due,
+            is_fixed=task.due_date.is_fixed if task.due_date else False,
             snoozed_from=task.snoozed_from.value if task.snoozed_from else None,
             took_minutes=task.took_minutes,
             deadline=task.deadline(parent),

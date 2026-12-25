@@ -6,6 +6,22 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.66.0] — 2026-12-25
+
+### Added
+
+- `UpdateTaskInputDTO.is_floating` alone: the due date a task has keeps its
+  hour and is read the other way — the same hour wherever the user is, or one
+  instant in every time zone. `TaskOutputDTO.is_fixed` says which it is.
+- `TaskHistoryEntryDTO.due_date`: when the occurrence an entry is about is due,
+  to tell them apart in a series' history.
+
+### Fixed
+
+- A recurring task made fixed by an edit (or floating again) kept its rule as
+  it was: the occurrence right after it was missed when both fell on the same
+  UTC day. The rule now follows its due date, and so do the steps due with it.
+
 ## [0.65.0] — 2026-12-25
 
 ### Added

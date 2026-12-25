@@ -176,3 +176,26 @@ def test_every_event_is_in_the_registry_and_reads_back() -> None:
 
     assert type(back) is TaskEditedEvent
     assert back.to_payload() == edited.to_payload()
+
+
+async def test_a_series_history_says_which_one(
+    use_case_context: UseCaseDeps, user: User, fake_uow_factory: FakeUowFactory
+) -> None:
+    first = await _create(use_case_context, user, due_date="2026-03-10 08:00")
+    second = await _create(use_case_context, user, due_date="2026-03-11 08:00")
+    async with fake_uow_factory() as uow:
+        for task in (first, second):
+            stored = await uow.tasks.get_by_id(TaskId.from_string(task.id), user.id)
+            assert stored is not None
+            stored.series_id = TaskId.from_string(first.id)
+            await uow.tasks.update(stored)
+
+    found = await GetTaskHistoryUseCase(**use_case_context).execute(
+        TaskHistoryRequest(task_id_prefix=second.id, user_id=str(user.id), series=True)
+    )
+
+    assert found.series_size == 2
+    assert [(e.task_id, e.due_date) for e in found.entries] == [
+        (first.id, first.due_date),
+        (second.id, second.due_date),
+    ]
