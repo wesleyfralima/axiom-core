@@ -6,6 +6,26 @@ versions follow [SemVer](https://semver.org/). The current version is the
 
 ## [Unreleased]
 
+## [0.69.0] — 2026-12-26
+
+### Added
+
+- **A one-time password, for who lost theirs**: who runs the server finds the
+  account by its e-mail (`FindAccountsUseCase`) and makes one
+  (`MakePasswordUseCase`), with their own password typed again and only if the
+  account has that e-mail. It works for two days, once: `LogInUseCase` takes it
+  together with the password the account will have (`NewPasswordNeededError`
+  asks for that one). Until then the one the account has goes on working. A
+  device cannot join with it.
+
+### Changed
+
+- **One address creates two accounts in a day**, not twenty, unless the server
+  says (`an_address`), and who is refused is told that another network can
+  (`TooManyAccountsError.here`). Only accounts created count now: a username
+  already taken does not spend one. Twenty tries is still the most from one
+  address.
+
 ## [0.68.0] — 2026-12-25
 
 ### Added

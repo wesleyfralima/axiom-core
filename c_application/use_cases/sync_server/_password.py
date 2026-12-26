@@ -18,7 +18,9 @@ from b_domain.ports.providers import ClockProvider
 from b_domain.ports.sync_server_store import SyncServerStore
 from b_domain.value_objects.sync_server import (
     LoginAttempt,
+    OneTimePassword,
     SyncAccount,
+    as_typed,
     secret_hash,
 )
 from c_application.use_cases.sync_server._common import SyncServerUseCase
@@ -50,6 +52,19 @@ class PasswordUseCase[TRequest, TResponse](SyncServerUseCase[TRequest, TResponse
             TooManyAttemptsError: After too many wrong ones: the password is
                 not even looked at.
         """
+        account, _ = await self._checked(username, password, address, one_time=False)
+        return account
+
+    async def _checked(
+        self, username: str, password: str, address: str | None, *, one_time: bool
+    ) -> tuple[SyncAccount, bool]:
+        """The account, if the password is its own or, with ``one_time``, the
+        one made for who lost it; and whether it is that one.
+
+        Raises:
+            WrongCredentialsError: If the username or password is wrong.
+            TooManyAttemptsError: After too many wrong ones.
+        """
         username = username.strip()
         mine = LoginAttempt(
             attempt_id=uuid4(),
@@ -77,12 +92,25 @@ class PasswordUseCase[TRequest, TResponse](SyncServerUseCase[TRequest, TResponse
             # As slow as a wrong password: the time does not tell which
             # usernames exist
             self.hasher.hash(password)
-        if account is None or not self.hasher.verify(password, account.password_hash):
+            raise WrongCredentialsError("Wrong username or password.")
+        own: bool = self.hasher.verify(password, account.password_hash)
+        if not own and not (one_time and await self._opens_once(account, password)):
             raise WrongCredentialsError("Wrong username or password.")
         await self.store.drop_login_attempts(
             [mine.attempt_id, *(a.attempt_id for a in others if _same_both(a, mine))]
         )
-        return account
+        return account, not own
+
+    async def _opens_once(self, account: SyncAccount, password: str) -> bool:
+        """Whether it is the account's one-time password, still good."""
+        made: OneTimePassword | None = await self.store.one_time_password(
+            account.account_id
+        )
+        return (
+            made is not None
+            and self.clock.now() < made.until
+            and self.hasher.verify(as_typed(password), made.password_hash)
+        )
 
 
 def _same_both(one: LoginAttempt, other: LoginAttempt) -> bool:

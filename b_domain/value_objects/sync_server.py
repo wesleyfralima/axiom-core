@@ -16,10 +16,25 @@ from a_core import ValueObject
 WEB_SESSION: timedelta = timedelta(days=30)
 """How long a browser stays logged in without being used."""
 
+_EASY_TO_READ: str = "abcdefghjkmnpqrstuvwxyz23456789"
+"""Letters and digits nobody takes one for another."""
+
 
 def new_secret(nbytes: int = 32) -> str:
     """A new random secret, URL-safe (a token, an invite code)."""
     return secrets.token_urlsafe(nbytes)
+
+
+def new_password() -> str:
+    """A new random password a person can read and type: ``kfmw-7tqr-x9hd``."""
+    drawn: str = "".join(secrets.choice(_EASY_TO_READ) for _ in range(12))
+    return "-".join(drawn[i : i + 4] for i in range(0, len(drawn), 4))
+
+
+def as_typed(password: str) -> str:
+    """A ``new_password`` however it was typed or pasted: with spaces, in
+    capitals, with no dashes."""
+    return "".join(c for c in password.lower() if c.isalnum())
 
 
 def secret_hash(secret: str) -> str:
@@ -113,8 +128,27 @@ class SignUp(ValueObject):
         sign_up_id (UUID): The try.
         address_hash (str | None): Where it came from, hashed, when known.
         at (datetime): When.
+        created (bool): Whether there is an account of it (the username may
+            have been taken).
     """
 
     sign_up_id: UUID
     address_hash: str | None
     at: datetime
+    created: bool = True
+
+
+@dataclass(frozen=True, kw_only=True)
+class OneTimePassword(ValueObject):
+    """What opens an account once, for who lost its password: whoever comes in
+    with it chooses another. The one the account has goes on until then.
+
+    Attributes:
+        account_id (UUID): The account.
+        password_hash (str): It, hashed (as it is, ``as_typed``).
+        until (datetime): When it stops working.
+    """
+
+    account_id: UUID
+    password_hash: str
+    until: datetime

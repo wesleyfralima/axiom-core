@@ -29,6 +29,7 @@ from b_domain.value_objects.app_version import AppVersion
 from b_domain.value_objects.sync import Hlc, SyncEntity, SyncOperation
 from b_domain.value_objects.sync_server import (
     LoginAttempt,
+    OneTimePassword,
     SignUp,
     SyncAccount,
     SyncDevice,
@@ -87,6 +88,7 @@ class MemoryServerStore(SyncServerStore):
     log: list[tuple[UUID, SyncOperation]] = field(default_factory=list)
     attempts: list[LoginAttempt] = field(default_factory=list)
     tries: list[SignUp] = field(default_factory=list)
+    once: dict[UUID, OneTimePassword] = field(default_factory=dict)
     lose_the_race: bool = False
 
     async def add_invite(self, code_hash: str, now: datetime) -> None:
@@ -114,6 +116,15 @@ class MemoryServerStore(SyncServerStore):
     async def sign_ups(self, since: datetime) -> list[SignUp]:
         return [t for t in self.tries if t.at >= since]
 
+    async def sign_up_refused(self, sign_up_id: UUID) -> None:
+        self.tries = [
+            replace(t, created=False) if t.sign_up_id == sign_up_id else t
+            for t in self.tries
+        ]
+
+    async def drop_sign_up(self, sign_up_id: UUID) -> None:
+        self.tries = [t for t in self.tries if t.sign_up_id != sign_up_id]
+
     async def agree_to_terms(self, account_id: UUID, terms: str) -> None:
         self.accounts[account_id] = replace(self.accounts[account_id], terms=terms)
 
@@ -127,6 +138,9 @@ class MemoryServerStore(SyncServerStore):
             None,
         )
 
+    async def accounts_by_email(self, email: str) -> list[SyncAccount]:
+        return [a for a in self.accounts.values() if a.email.lower() == email.lower()]
+
     async def account_exists(self, account_id: UUID) -> bool:
         return account_id in self.accounts
 
@@ -134,14 +148,21 @@ class MemoryServerStore(SyncServerStore):
         return self.accounts.get(account_id)
 
     async def change_password(
-        self, account_id: UUID, password_hash: str, keep: UUID, now: datetime
+        self, account_id: UUID, password_hash: str, keep: UUID | None, now: datetime
     ) -> None:
+        self.once.pop(account_id, None)
         self.accounts[account_id] = replace(
             self.accounts[account_id], password_hash=password_hash
         )
         for d in await self.devices(account_id):
             if d.web and d.device_id != keep and d.revoked_at is None:
                 await self.revoke_device(d.device_id, now)
+
+    async def keep_one_time_password(self, password: OneTimePassword) -> None:
+        self.once[password.account_id] = password
+
+    async def one_time_password(self, account_id: UUID) -> OneTimePassword | None:
+        return self.once.get(account_id)
 
     async def delete_account(self, account_id: UUID) -> None:
         del self.accounts[account_id]

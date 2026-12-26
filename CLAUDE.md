@@ -259,6 +259,8 @@ simulator: `python -m d_fake_infra`).
   `SyncDevice` with `web=True`** (`web_session.py`): it never pushes or
   pulls, and ends after 30 days unused. Whoever takes a password goes
   through `PasswordUseCase` (`_password.py`), which limits the wrong ones.
+  **Who lost a password** gets a one-time one, made by who runs the server
+  (`lost_password.py`): it only opens a browser, together with the next one.
 - **Relations:** `c_application/use_cases/task/relations.py` — no loops
   (`check_parent`, `check_dependency`), what `show` tells (`relations_of`).
   Dependencies are kept once done: a task waits (`TaskStatus.BLOCKED`)

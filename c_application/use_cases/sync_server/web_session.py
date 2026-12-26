@@ -8,10 +8,12 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 from a_core.exceptions import ValidationException
+from b_domain.exceptions.sync import NewPasswordNeededError
 from b_domain.ports.sync_server_store import SyncServerStore
 from b_domain.value_objects.sync_server import (
     SyncAccount,
     SyncDevice,
+    as_typed,
     new_secret,
     secret_hash,
 )
@@ -52,7 +54,12 @@ class _WebSessionUseCase[TRequest, TResponse](SyncServerUseCase[TRequest, TRespo
 
 
 class LogInUseCase(PasswordUseCase[LogInInputDTO, LoggedInOutputDTO]):
-    """Log a browser in with the account's username and password."""
+    """Log a browser in with the account's username and password.
+
+    With a one-time password (``MakePasswordUseCase``) it needs the one the
+    account will have too: no session starts before there is one, and every
+    other browser is logged out.
+    """
 
     async def execute(self, request: LogInInputDTO) -> LoggedInOutputDTO:
         """Log it in.
@@ -60,12 +67,25 @@ class LogInUseCase(PasswordUseCase[LogInInputDTO, LoggedInOutputDTO]):
         Raises:
             WrongCredentialsError: If the username or password is wrong.
             TooManyAttemptsError: After too many wrong ones.
+            NewPasswordNeededError: If it is a one-time password, and there
+                is no new one.
+            ValidationException: If the new one is too short, or the same.
         """
-        account: SyncAccount = await self._check_password(
-            request.username, request.password, request.address
+        account, once = await self._checked(
+            request.username, request.password, request.address, one_time=True
         )
+        now: datetime = self.clock.now()
+        if once:
+            if request.new_password is None:
+                raise NewPasswordNeededError()
+            new: str = checked_password(request.new_password)
+            if as_typed(new) == as_typed(request.password):
+                raise ValidationException("Choose one that is not the one you got.")
+            await self.store.change_password(
+                account.account_id, self.hasher.hash(new), keep=None, now=now
+            )
         return await open_session(
-            self.store, account, request.name, request.replaces, self.clock.now()
+            self.store, account, request.name, request.replaces, now
         )
 
 

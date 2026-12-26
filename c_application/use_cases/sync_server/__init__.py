@@ -11,6 +11,7 @@ from .account import CreateSyncAccountUseCase
 from .device import RegisterSyncDeviceUseCase
 from .devices import ListServerDevicesUseCase, RevokeServerDeviceUseCase
 from .invite import CreateInviteUseCase
+from .lost_password import FindAccountsUseCase, MakePasswordUseCase
 from .pull import ServePullUseCase
 from .push import AcceptPushUseCase
 from .sign_up import AgreeToTermsUseCase, SignUpUseCase
@@ -32,9 +33,11 @@ __all__ = [
     "CreateInviteUseCase",
     "CreateSyncAccountUseCase",
     "DeleteAccountUseCase",
+    "FindAccountsUseCase",
     "ListServerDevicesUseCase",
     "LogInUseCase",
     "LogOutUseCase",
+    "MakePasswordUseCase",
     "RegisterSyncDeviceUseCase",
     "RevokeServerDeviceUseCase",
     "ServePullUseCase",

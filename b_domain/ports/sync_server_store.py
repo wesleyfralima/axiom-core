@@ -8,6 +8,7 @@ from uuid import UUID
 from b_domain.value_objects.sync import SyncOperation
 from b_domain.value_objects.sync_server import (
     LoginAttempt,
+    OneTimePassword,
     SignUp,
     SyncAccount,
     SyncDevice,
@@ -51,12 +52,24 @@ class SyncServerStore(ABC):
         """The tries since a moment, in order."""
 
     @abstractmethod
+    async def sign_up_refused(self, sign_up_id: UUID) -> None:
+        """Note that a try created no account."""
+
+    @abstractmethod
+    async def drop_sign_up(self, sign_up_id: UUID) -> None:
+        """Forget a try."""
+
+    @abstractmethod
     async def agree_to_terms(self, account_id: UUID, terms: str) -> None:
         """Keep which terms of use an account agreed to."""
 
     @abstractmethod
     async def account_by_username(self, username: str) -> SyncAccount | None:
         """The account with this username (ignoring case)."""
+
+    @abstractmethod
+    async def accounts_by_email(self, email: str) -> list[SyncAccount]:
+        """The accounts with this e-mail (ignoring case), oldest first."""
 
     @abstractmethod
     async def account_exists(self, account_id: UUID) -> bool:
@@ -68,10 +81,20 @@ class SyncServerStore(ABC):
 
     @abstractmethod
     async def change_password(
-        self, account_id: UUID, password_hash: str, keep: UUID, now: datetime
+        self, account_id: UUID, password_hash: str, keep: UUID | None, now: datetime
     ) -> None:
-        """Keep the account's new password and, all together, log out every
-        browser of it but ``keep``. The devices that sync go on."""
+        """Keep the account's new password and, all together, forget its
+        one-time one and log out every browser of it but ``keep``. The devices
+        that sync go on."""
+
+    @abstractmethod
+    async def keep_one_time_password(self, password: OneTimePassword) -> None:
+        """Keep an account's one-time password, in the place of the one it
+        may have."""
+
+    @abstractmethod
+    async def one_time_password(self, account_id: UUID) -> OneTimePassword | None:
+        """The account's one-time password, if one was made."""
 
     @abstractmethod
     async def delete_account(self, account_id: UUID) -> None:
