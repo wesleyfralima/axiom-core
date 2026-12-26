@@ -187,6 +187,8 @@ class LogInInputDTO(DTO):
         name (str): What the browser is ("Chrome on Android").
         address (str | None): Where the request comes from.
         replaces (str | None): The token this browser had, which ends.
+        new_password (str | None): The one the account will have, when
+            ``password`` is a one-time one (else it is not looked at).
     """
 
     username: str
@@ -194,6 +196,7 @@ class LogInInputDTO(DTO):
     name: str
     address: str | None = None
     replaces: str | None = field(default=None, repr=False)
+    new_password: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -230,6 +233,56 @@ class ChangePasswordInputDTO(DTO):
     password: str = field(repr=False)
     new_password: str = field(repr=False)
     address: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class AccountFoundOutputDTO(DTO):
+    """An account found by its e-mail, for who runs the server.
+
+    Attributes:
+        account_id (str): Its ID.
+        username (str): Its username.
+        email (str): Its e-mail, as it was written.
+        created_at (str): When it was created (ISO).
+    """
+
+    account_id: str
+    username: str
+    email: str
+    created_at: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class MakePasswordInputDTO(DTO):
+    """Request, of who runs the server, for a one-time password for somebody
+    who lost theirs.
+
+    Attributes:
+        token (str): The browser's of who runs the server.
+        password (str): Theirs, typed again: whoever finds their phone
+            unlocked does not know it.
+        username (str): The account that lost its password.
+        email (str): Where the request came from: the account's own e-mail.
+        address (str | None): Where the request comes from.
+    """
+
+    token: str = field(repr=False)
+    password: str = field(repr=False)
+    username: str
+    email: str
+    address: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class PasswordMadeOutputDTO(DTO):
+    """A one-time password (shown once), whose it is, where to send it and
+    until when it works (ISO)."""
+
+    account_id: str
+    username: str
+    email: str
+    password: str = field(repr=False)
+    until: str
 
 
 @dataclass(frozen=True, kw_only=True)

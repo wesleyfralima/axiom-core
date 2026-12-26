@@ -1,8 +1,9 @@
 """Creating an account with no invite: anybody can, from the web app.
 
-How many are made is limited, from one address and in all, so that nobody
+How many are created is limited, from one address and in all, so that nobody
 fills the server. The address of a phone may be shared by a whole
-neighborhood (a mobile network's), so one address can make several.
+neighborhood (a mobile network's): who is refused is told that another
+network can.
 """
 
 from __future__ import annotations
@@ -32,7 +33,10 @@ from c_application.use_cases.sync_server.web_session import open_session
 DAY: timedelta = timedelta(days=1)
 """How long an account created counts for the limits."""
 
-FROM_ONE_ADDRESS: int = 20
+FROM_ONE_ADDRESS: int = 2
+"""How many accounts one address creates in a day, unless the server says."""
+
+TRIES: int = 20
 """How many tries one address has in a day, the refused ones too: it is also
 how somebody would find out which usernames exist."""
 
@@ -44,8 +48,8 @@ class SignUpUseCase(SyncServerUseCase[SignUpInputDTO, LoggedInOutputDTO]):
         store (SyncServerStore): The server's storage.
         clock (ClockProvider): The time.
         hasher (PasswordHasher): For the password.
-        a_day (int): How many tries the server takes in a day, from
-            everywhere.
+        a_day (int): How many accounts are created in a day, from everywhere.
+        an_address (int): How many of them from one address.
     """
 
     def __init__(
@@ -54,10 +58,12 @@ class SignUpUseCase(SyncServerUseCase[SignUpInputDTO, LoggedInOutputDTO]):
         clock: ClockProvider,
         hasher: PasswordHasher,
         a_day: int,
+        an_address: int = FROM_ONE_ADDRESS,
     ):
         super().__init__(store, clock)
         self.hasher = hasher
         self.a_day = a_day
+        self.an_address = an_address
 
     async def execute(self, request: SignUpInputDTO) -> LoggedInOutputDTO:
         """Create it.
@@ -73,9 +79,10 @@ class SignUpUseCase(SyncServerUseCase[SignUpInputDTO, LoggedInOutputDTO]):
         checked_password(request.password)
         if not request.terms.strip():
             raise ValidationException("An account needs the terms agreed to.")
-        await self._count(request.address)
+        mine: SignUp = await self._count(request.address)
 
         if await self.store.account_by_username(username) is not None:
+            await self.store.sign_up_refused(mine.sign_up_id)
             raise SyncConflictError(f"The username {username!r} is taken.")
         now: datetime = self.clock.now()
         account = SyncAccount(
@@ -87,12 +94,13 @@ class SignUpUseCase(SyncServerUseCase[SignUpInputDTO, LoggedInOutputDTO]):
             terms=request.terms.strip()[:32],
         )
         if not await self.store.create_account(account, None):
+            await self.store.sign_up_refused(mine.sign_up_id)
             raise SyncConflictError(f"The username {username!r} is taken.")
         return await open_session(
             self.store, account, request.name, request.replaces, now
         )
 
-    async def _count(self, address: str | None) -> None:
+    async def _count(self, address: str | None) -> SignUp:
         """Keep the try, unless there were too many.
 
         Raises:
@@ -104,16 +112,27 @@ class SignUpUseCase(SyncServerUseCase[SignUpInputDTO, LoggedInOutputDTO]):
             address_hash=secret_hash(address) if address else None,
             at=now,
         )
-        tried: list[SignUp] = await self.store.sign_ups(now - DAY)
+        # Kept before the others are counted: many at once count each other
+        await self.store.add_sign_up(mine, now - DAY)
+        tried: list[SignUp] = [
+            t
+            for t in await self.store.sign_ups(now - DAY)
+            if t.sign_up_id != mine.sign_up_id
+        ]
         here: list[SignUp] = [
             t for t in tried if address and t.address_hash == mine.address_hash
         ]
-        for most, those in ((FROM_ONE_ADDRESS, here), (self.a_day, tried)):
+        for most, those, is_here in (
+            (TRIES, here, True),
+            (self.an_address, [t for t in here if t.created], True),
+            (self.a_day, [t for t in tried if t.created], False),
+        ):
             if len(those) >= most:
+                await self.store.drop_sign_up(mine.sign_up_id)
                 # Free again when the oldest that counts is a day old
                 free: datetime = those[-most].at + DAY if most else now + DAY
-                raise TooManyAccountsError(free, now)
-        await self.store.add_sign_up(mine, now - DAY)
+                raise TooManyAccountsError(free, now, here=is_here)
+        return mine
 
 
 class AgreeToTermsUseCase(SyncServerUseCase[AgreeToTermsInputDTO, None]):
